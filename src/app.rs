@@ -262,6 +262,15 @@ impl App {
         true
     }
 
+    pub fn suspend_navigation(&mut self) -> HostAction {
+        self.input.clear();
+        self.navigation = match self.navigation {
+            Navigation::Startup | Navigation::Unfocused => Navigation::Unfocused,
+            _ => Navigation::WaitingForClick,
+        };
+        HostAction::Release
+    }
+
     pub fn exit(&mut self) -> HostAction {
         self.input.clear();
         self.navigation = Navigation::Unfocused;

@@ -2002,3 +2002,156 @@ mod ce011 {
         }
     }
 }
+
+mod ce016 {
+    use super::*;
+    use crate::app::{App, CaptureMode, DemoConfig, HostAction};
+    use crate::presentation::{
+        Change::{Configure, Keep, Pause},
+        Size, SurfaceState, fit,
+    };
+    use std::time::Duration;
+    use winit::event::{ElementState::Pressed, Event, StartCause, VirtualKeyCode::W, WindowEvent};
+
+    #[test]
+    fn centered_fit_handles_bars_fractional_downscaling_and_one_pixel_axes() {
+        let extent = Extent::default();
+        for (w, h, viewport) in [
+            (800, 600, [0, 0, 800, 600]),
+            (1000, 600, [100, 0, 800, 600]),
+            (400, 300, [0, 0, 400, 300]),
+            (400, 501, [0, 100, 400, 300]),
+            (333, 301, [0, 25, 333, 250]),
+            (1334, 900, [67, 0, 1200, 900]),
+            (1, 1, [0, 0, 1, 1]),
+            (1, 6, [0, 2, 1, 1]),
+        ] {
+            assert_eq!(fit(extent, Size::new(w, h)), viewport);
+        }
+        assert_eq!(
+            fit(Extent::new(16, 9).unwrap(), Size::new(800, 600)),
+            [0, 75, 800, 450]
+        );
+    }
+
+    #[test]
+    fn dpi_uses_recommended_physical_pixels_once_and_rapid_resizes_keep_internal_frame() {
+        let mut surface = SurfaceState::default();
+        let mut physical = Size::new(1200, 900);
+        assert_eq!(
+            surface.event(&Event::NewEvents(StartCause::Init), || physical, || None),
+            Configure(physical)
+        );
+        let mut recommended = Size::new(1600, 1200);
+        assert_eq!(
+            surface.window_event(
+                &WindowEvent::ScaleFactorChanged {
+                    scale_factor: 2.0,
+                    new_inner_size: &mut recommended
+                },
+                || None
+            ),
+            Configure(recommended)
+        );
+        assert_eq!(
+            surface.window_event(&WindowEvent::Resized(recommended), || None),
+            Keep
+        );
+        let extent = Extent::new(80, 60).unwrap();
+        let mut app = App::new(extent, &DemoConfig::reference(".")).unwrap();
+        let mut frame = vec![0; extent.pixels() * 4];
+        app.render(&mut frame).unwrap();
+        let reference = frame.clone();
+        for (w, h) in [(1024, 768), (320, 700), (1, 1), (801, 600)] {
+            physical = Size::new(w, h);
+            assert_eq!(
+                surface.window_event(&WindowEvent::Resized(physical), || None),
+                Configure(physical)
+            );
+            app.render(&mut frame).unwrap();
+            assert_eq!(frame, reference);
+        }
+    }
+
+    #[test]
+    fn zero_start_and_suspension_suppress_work_until_actual_restore() {
+        let mut surface = SurfaceState::default();
+        let size = Size::new(640, 480);
+        assert_eq!(
+            surface.event(
+                &Event::NewEvents(StartCause::Init),
+                || Size::new(0, 100),
+                || None
+            ),
+            Pause
+        );
+        assert!(!surface.drawable());
+        assert_eq!(
+            surface.window_event(&WindowEvent::Resized(Size::new(100, 0)), || None),
+            Keep
+        );
+        assert_eq!(
+            surface.window_event(&WindowEvent::Resized(size), || None),
+            Configure(size)
+        );
+        assert!(surface.drawable());
+        assert_eq!(surface.event(&Event::Suspended, || size, || None), Pause);
+        assert_eq!(
+            surface.window_event(&WindowEvent::Resized(size), || None),
+            Keep
+        );
+        assert_eq!(
+            surface.event(&Event::MainEventsCleared, || size, || Some(false)),
+            Keep
+        );
+        assert!(!surface.drawable());
+        assert_eq!(
+            surface.event(&Event::Resumed, || size, || None),
+            Configure(size)
+        );
+        assert!(surface.drawable());
+        assert_eq!(
+            surface.window_event(&WindowEvent::Resized(Size::new(0, 0)), || None),
+            Pause
+        );
+        assert!(!surface.drawable());
+        assert_eq!(
+            surface.window_event(&WindowEvent::Resized(size), || None),
+            Configure(size)
+        );
+    }
+
+    #[test]
+    fn reported_minimize_requires_fresh_capture_without_stale_motion() {
+        let mut surface = SurfaceState::default();
+        let size = Size::new(800, 600);
+        assert_eq!(
+            surface.event(&Event::NewEvents(StartCause::Init), || size, || Some(false)),
+            Configure(size)
+        );
+        let mut app = App::new(Extent::default(), &DemoConfig::reference(".")).unwrap();
+        app.handle_window_event(&WindowEvent::Focused(true));
+        app.capture_result(Some(CaptureMode::Locked));
+        app.handle_key(W, Pressed, false);
+        app.handle_device_event(&DeviceEvent::MouseMotion {
+            delta: (100.0, 100.0),
+        });
+        assert_eq!(
+            surface.event(&Event::MainEventsCleared, || size, || Some(true)),
+            Pause
+        );
+        assert_eq!(app.suspend_navigation(), HostAction::Release);
+        assert!(!surface.drawable());
+        assert_eq!(
+            surface.event(&Event::MainEventsCleared, || size, || Some(false)),
+            Configure(size)
+        );
+        assert_eq!(app.capture_mode(), None);
+        assert_eq!(app.left_press(), HostAction::Capture);
+        app.capture_result(Some(CaptureMode::Locked));
+        app.update(Duration::MAX);
+        same_position(app.camera().position, Vec3::new(0.0, 1.7, 0.0));
+        close(app.camera().yaw, 0.0);
+        close(app.camera().pitch, 0.0);
+    }
+}

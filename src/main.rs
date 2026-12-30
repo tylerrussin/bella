@@ -5,6 +5,7 @@ mod renderer;
 mod camera;
 mod input;
 mod app;
+mod presentation;
 
 #[cfg(test)]
 mod tests;
@@ -13,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use app::{App, CaptureMode, DemoConfig, HostAction};
 
-use pixels::{Pixels, SurfaceTexture};
+use presentation::{Change, Presentation, SurfaceState};
 
 use winit::{
     event::{
@@ -54,14 +55,14 @@ trait Cursor {
 
 struct NativeCursor<'a> {
     window: &'a Window,
+    drawable: bool,
     #[cfg(target_os = "linux")]
     inherited_socket: bool,
 }
 
 impl Cursor for NativeCursor<'_> {
     fn drawable(&self) -> bool {
-        let size = self.window.inner_size();
-        size.width > 0 && size.height > 0
+        self.drawable
     }
 
     fn check_motion(&self) -> Result<(), String> {
@@ -203,26 +204,51 @@ fn main() {
         .build(&event_loop)
         .unwrap();
 
-    let surface_texture =
-        SurfaceTexture::new(width, height, &window);
-
-    let mut pixels =
-        Pixels::new(
-            width,
-            height,
-            surface_texture,
-        )
-        .unwrap();
-
+    let mut surface = SurfaceState::default();
+    let mut display: Option<Presentation> = None;
     let mut clock = FrameClock::default();
     event_loop.run(
         move |event, _, control_flow| {
+            if matches!(*control_flow, ControlFlow::ExitWithCode(_)) {
+                return;
+            }
+            let was_drawable = surface.drawable();
+            let change = surface.event(&event, || window.inner_size(), || window.is_minimized());
             let cursor = NativeCursor {
+                drawable: surface.drawable(),
                 window: &window,
                 #[cfg(target_os = "linux")]
                 inherited_socket,
             };
-            *control_flow = ControlFlow::Poll;
+            *control_flow = if surface.drawable() { ControlFlow::Poll } else { ControlFlow::Wait };
+
+            match change {
+                Change::Keep => {}
+                Change::Pause => {
+                    let action = app.suspend_navigation();
+                    if let Some(flow) = apply_action(&cursor, &mut app, &mut clock, action) {
+                        *control_flow = flow;
+                        return;
+                    }
+                }
+                Change::Configure(size) => {
+                    if !was_drawable {
+                        clock.reset();
+                    }
+                    let result = match &mut display {
+                        Some(current) => current.resize(size).map_err(pixels::Error::from),
+                        None => Presentation::new(&window, extent, size).map(|new| display = Some(new)),
+                    };
+                    if let Err(error) = result {
+                        eprintln!("Surface configuration failed for {size:?}: {error}");
+                        app.exit();
+                        let _ = release(&cursor);
+                        *control_flow = ControlFlow::ExitWithCode(1);
+                        return;
+                    }
+                    window.request_redraw();
+                }
+            }
 
             match event {
                 Event::NewEvents(StartCause::Init) if window.has_focus() => {
@@ -251,15 +277,15 @@ fn main() {
 
                 Event::Suspended | Event::Resumed => clock.reset(),
 
-                Event::MainEventsCleared => {
+                Event::MainEventsCleared if surface.drawable() => {
                     app.update(clock.tick(Instant::now()));
 
                     window.request_redraw();
                 }
 
-                Event::RedrawRequested(_) => {
-                    let frame =
-                        pixels.frame_mut();
+                Event::RedrawRequested(_) if surface.drawable() => {
+                    let Some(display) = &mut display else { return };
+                    let frame = display.pixels.frame_mut();
 
                     if let Err(error) = app.render(frame) {
                         eprintln!("Invalid render storage for {width}x{height}: {error:?}");
@@ -269,7 +295,12 @@ fn main() {
                         return;
                     }
 
-                    pixels.render().unwrap();
+                    if let Err(error) = display.present() {
+                        eprintln!("Surface presentation failed: {error}");
+                        app.exit();
+                        let _ = release(&cursor);
+                        *control_flow = ControlFlow::ExitWithCode(1);
+                    }
                 }
 
                 _ => {}
