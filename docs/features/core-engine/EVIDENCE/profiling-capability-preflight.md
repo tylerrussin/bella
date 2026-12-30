@@ -34,7 +34,7 @@ scene appeared and Escape closed it; the process exited with status 0. Recorded
 metadata identifies Wayland, Vulkan, Intel Iris Xe ADL GT2 (8086:46a8), Mesa
 26.0.8-1ubuntu0.3, Dell P2723D at 2560×1440, 59950 mHz, scale 1, and 120 timing
 rows. See the [CE-019 integrated native release smoke](ce-019-native-smoke.md)
-and its committed [capture metadata](ce-019-native-smoke/attempt.txt). This
+and its committed [capture metadata](ce-019-native-smoke/metadata.txt). This
 successful native smoke does not establish the comparable CE-020 route,
 performance acceptance, or an allocation/CPU profile.
 

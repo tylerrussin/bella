@@ -263,3 +263,8 @@ metadata and normal Escape status0; owner confirmed initial scene. This opens
 CE020 implementation, not G1. Normal close and other lifecycle scenarios remain.
 Host perf permission probe was also denied, power profile readbalanced; GPU
 access is available on the authorized host despite missing sandbox device nodes.
+
+Independent CE019 smoke artifact audit completed: all raw row accounting,
+quantiles, provenance and summary fields reconcile; [report](EVIDENCE/ce-019-independent-smoke-audit.md).
+Evidence reconciliation integrated as85fb24d,98 tests passing. No speed/gate
+acceptance follows from the short live capture. CE020 implementation continues.
