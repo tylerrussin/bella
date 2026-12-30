@@ -2,7 +2,7 @@
 
 Milestone: M4. Gate: G1. Traceability: FR-06.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Implemented and headless-verified. Independent review and native release replay remain pending.
 
 Dependencies: [CE-009](CE-009-explicit-placement-and-math.md), [CE-018](CE-018-performance-protocol.md), [CE-019](CE-019-frame-timing-capture.md)
 
@@ -37,3 +37,5 @@ src/app.rs; focused performance/route module; reference route data; usage docume
 
 - The documented release command and route artifact reproduce a comparable camera workload.
 - Record the reviewed revision, decisions used, actual checks/results and any limitations in the task or linked evidence. Unmet required criteria keep the task open; do not mark checks passed when they were not run.
+
+[Implementation, replay commands and checks](../EVIDENCE/ce-020-reference-replay.md).
