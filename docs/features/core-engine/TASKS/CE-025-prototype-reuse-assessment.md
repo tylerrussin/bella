@@ -2,7 +2,7 @@
 
 Milestone: M5. Gate: G2. Traceability: FR-08.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Complete. See the [static reuse assessment](../EVIDENCE/prototype-assessment.md). No prototype was activated or accepted as working code.
 
 Dependencies: [CE-023](CE-023-world-contract-decisions.md), [CE-024](CE-024-editor-integration-specification.md)
 
@@ -37,3 +37,14 @@ src/level.rs; src/scene.rs; src/editor/mod.rs and ui.rs (inspect); proposed EVID
 
 - Reuse decisions are reviewable and resulting changes are routed into focused tasks rather than a wholesale module activation.
 - Record the reviewed revision, decisions used, actual checks/results and any limitations in the task or linked evidence. Unmet required criteria keep the task open; do not mark checks passed when they were not run.
+
+## Verification
+
+The linked assessment records the clean reviewed revision, Q4 and Q6–8,
+module trace, layout arithmetic, dispositions and follow-up checks. Checked
+local links and line references. `bash scripts/verify.sh` with CARGO_TARGET_DIR
+unset passed the scoped format check, 52 active tests, Clippy, compiler checks
+and debug build. Existing warnings remain (14 binary Clippy and 7 binary build
+warnings). This does not compile the experiments. No isolated harness,
+editor window or native usability test was run. G1 acceptance still gates
+CE-026 and G2 runtime work.
