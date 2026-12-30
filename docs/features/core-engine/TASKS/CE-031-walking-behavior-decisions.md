@@ -2,7 +2,7 @@
 
 Milestone: M6. Gate: G3 conditional. Traceability: FR-09; Q9, Q10.
 
-Status: Planned; conditional future track, not part of the G1/G2 minimum.
+Status: Complete. The [walking contract](../WALKING-CONTRACT.md) records owner approval of Q9/Q10 and conditional G3 scope. CE-030 acceptance still blocks implementation.
 
 Dependencies: [CE-023](CE-023-world-contract-decisions.md), [CE-024](CE-024-editor-integration-specification.md)
 
@@ -37,3 +37,17 @@ DECISIONS.md; proposed WALKING-CONTRACT.md; PRD.md; ARCHITECTURE.md.
 
 - Owner agreement is recorded before dependent G3 implementation. This specification task can precede G2 pass; gameplay tasks cannot.
 - Record the reviewed revision, decisions used, actual checks/results and any limitations in the task or linked evidence. Unmet required criteria keep the task open; do not mark checks passed when they were not run.
+
+## Specification review
+
+Reviewed clean base a49500ff14366eb9f5d9ca43adffbe1ffd86e4ff against Q6–8
+and the 2026-12-30 structured owner replies for Q9/Q10. Tabletop review in
+the contract covers spawn versus partial support, sides, corners, undersides,
+edges, landing, stalls and recovery. Checked fixture coordinates, the maximum
+endpoint displacement (about 0.202759 m per tick), one-second stall accounting
+and all 11 relative links. No physics or native preview was implemented or run.
+
+`bash scripts/verify.sh` with CARGO_TARGET_DIR unset passed the scoped format
+check, 61 active tests, Clippy, compiler checks and debug build. Existing
+warnings remain (14 binary Clippy and 7 binary build warnings). Gameplay
+verification belongs to CE-032–039 after the G2 gate.
