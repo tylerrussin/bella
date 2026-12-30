@@ -2,7 +2,7 @@
 
 Milestone: M4. Gate: G1. Traceability: FR-06.
 
-Status: Implemented and headless-verified. Target-native release smoke and integrator review remain pending.
+Status: Implemented and headless-verified, including the review follow-up. Target-native release smoke and integrator re-review remain pending.
 
 Dependencies: [CE-013](CE-013-deterministic-demo-update.md), [CE-017](CE-017-display-errors-and-exit.md), [CE-018](CE-018-performance-protocol.md)
 
