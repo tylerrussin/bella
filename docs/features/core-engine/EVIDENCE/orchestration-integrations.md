@@ -16,3 +16,9 @@ Existing warning debt remains; CE-007 removes obsolete raster code while replaci
 its boundary, reducing warnings. Verification is not whole-project formatting
 or a zero-warning gate. No native visual/lifecycle or performance measurement
 was performed during these integrations. CE-006's limitations remain in force.
+
+| Later integrated revision | Verification and review |
+| --- | --- |
+| `485d9a1` CE-023 agreed contract | 41 tests and full script passed; reviewed all owner replies, terrain interval subtraction, floor/base validation and raised fixture. No render or gameplay claim. |
+| `77032d3` CE-008 | 44 tests and full script passed; reviewed numerical validation and configured near path; defaults preserved, far behavior deferred. |
+| `be35d03` CE-014 | 49 tests and full script passed; preserved both CE-008 and CE-014 test additions while resolving append conflict. Reviewed focus state, capture acknowledgement seam, release quarantine and always-available exit. Native observation deferred to CE-022. |

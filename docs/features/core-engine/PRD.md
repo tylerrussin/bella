@@ -368,7 +368,7 @@ constant, fall threshold, or respawn rule is selected by this document.
 reference assets, inclusive near/far clipping and the clarified lifecycle policy.
 Internal extent defaults to 800×600 through one central setting, independent of
 window size; recoverable presentation errors use bounded handling. These are
-selected future contracts, not delivered runtime behavior. Q5 is resolved by the [approved release protocol](EVIDENCE/performance-protocol.md); Q6–Q10 remain open.
+selected future contracts, not delivered runtime behavior. Q5 is resolved by the [approved release protocol](EVIDENCE/performance-protocol.md); Q6/Q7 are resolved by the [raised-terrain contract](WORLD-CONTRACT.md); Q8–Q10 remain open.
 
 | ID | Decision needed | Required before |
 | --- | --- | --- |
@@ -377,8 +377,8 @@ selected future contracts, not delivered runtime behavior. Q5 is resolved by the
 | Q3 — resolved | Inclusive view-space near/far clipping; retain on-plane geometry and clip crossing triangles. | FR-02 completion |
 | Q4 — resolved | Central default 800×600 internal extent, independent physical presentation, explicit capture/input/suspension and bounded recovery/exit per DECISIONS.md. | FR-03 completion |
 | Q5 — resolved | Owner approved CE-018 release protocol and tolerances; measured shortfalls block G2 pending explicit review. | FR-06 evidence and any performance claim remain required |
-| Q6 | Do initial levels need only one floor height and fixed wall heights, or variable heights/ceilings? What level size is needed? | G2 world contract |
-| Q7 | What makes a valid start location and material reference, and what happens when either is invalid? | G2 world contract |
+| Q6 — resolved | Independently raised floors, one per cell, 0.5 m steps and solid terrain; explicit 2.5 m blocks. See WORLD-CONTRACT.md. | G2 implementation and evidence |
+| Q7 — resolved | Stable material keys, exposed floor feet/yaw spawn, invalid drafts excluded from preview, atomic replacement. See WORLD-CONTRACT.md. | G2 implementation and evidence |
 | Q8 | Which editor operations, persistence/undo guarantees, and authoring/preview transitions define the first editor delivery? | G2 editor specification |
 | Q9 | What player dimensions, speed/acceleration, diagonal/contact behavior, and jump scope are intended? | G3 implementation of dependent behavior |
 | Q10 | What triggers recovery after falling, where does the player return, and what happens if that location is invalid? | G3 implementation of recovery |

@@ -167,10 +167,17 @@ three fresh 60-second runs, each p95 ≤17.17 ms and mean ≤16.84 ms, with stri
 A shortfall blocks G2 pending explicit owner review. CE-018 is complete;
 measurements, allocation profiles and G1 acceptance remain outstanding.
 
-## Q6/Q7 world contract — open
+## Q6/Q7 raised terrain — owner agreement
 
-In the same reply the owner selected “Require variable floor elevations or
-stacking before choosing representation”. The original single-height
-[world draft](WORLD-CONTRACT.md) is not accepted. A follow-up asks whether
-raised terrain or stacked decks are needed and separately asks material/spawn
-rules. Q6/Q7 remain blockers; no prototype constants or representation are selected.
+On 2026-12-30 the owner first requested variable floor elevations or stacking,
+then selected “A: independently raised floors, one floor per cell” and
+“Approve these material, spawn and replacement rules”. The follow-up approved
+“the proposed block-base rules”. [WORLD-CONTRACT.md](WORLD-CONTRACT.md) records
+one-metre cells, 1–64 dimensions, floor/base heights in 0.5 m increments in
+[−8,+8], solid terrain to −9 m, vertical risers and empty holes, 2.5 m blocks,
+and equal floor/base height in shared cells. Block-only cells allow any valid
+base. No stacked floors or slopes are selected. Stable case-sensitive material
+keys, one exposed-floor feet XYZ/yaw spawn and atomic runtime replacement are
+agreed; invalid drafts cannot preview. G2 point/surface validity remains distinct
+from future G3 body clearance/support. CE-023 is complete as a decision contract;
+G1 acceptance still blocks G2 runtime. Q8–Q10 remain open.

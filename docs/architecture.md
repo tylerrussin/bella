@@ -66,7 +66,8 @@ Local alternatives require explicit code-level paths, pose and world selection;
 there is no fallback or CLI configuration system.
 
 After App construction, startup creates an 800×600 logical-size native window
-and pixels buffer, attempts locked/confined mouse capture and hides the cursor.
+and pixels buffer, requests locked/confined mouse capture when initially focused and nonzero,
+and hides the cursor/activates navigation only after host-confirmed success.
 Native window/pixels failures still use the existing panic behavior; CE-017 owns
 those diagnostics.
 
@@ -166,9 +167,12 @@ x_screen = (x_clip/w_clip + 1) * width/2
 y_screen = (-y_clip/w_clip + 1) * height/2
 ```
 
-The near clip uses its own literal 0.1 rather than reading projection parameters.
-There is no active far clip. Do not assume configuring the matrix changes clip
-planes. Division of `Vec3` preserves its previous w; saved w/UV attributes carry
+`DemoConfig::reference()` selects vertical FOV 90°, near 0.1 and far 1000.
+`Projection::new` validates finite FOV/aspect/planes, 0<FOV<180, positive aspect
+and 0<near<far, finite matrix scales and reciprocal near, and endpoint depths
+within 1e-5. App derives height/width from its internal Extent; invalid projection
+returns StartupError::InvalidProjection. Near clipping reads the same validated
+plane as the matrix. There is no active far clip yet (CE-011). Division of `Vec3` preserves its previous w; saved w/UV attributes carry
 the perspective information through the remaining pipeline.
 
 ## Attributes, depth, and buffers
@@ -256,8 +260,13 @@ negative/nonfinite elapsed values; App caps each dt at 0.05 seconds, discards
 excess and moves at 5 units/s. Opposite directions cancel through sequential
 addition/subtraction; diagonals are not normalized (about 7.07 units/s with two
 perpendicular keys). Mouse deltas accumulate until consumed once per update and
-are independent of dt. The reference world matrix remains identity. There is no focus-loss input reset or explicit
-resize/DPI/minimize policy. These observations do not select future policies.
+are independent of dt. The reference world matrix remains identity. Focus loss clears input and mouse deltas, discards inactive motion, requests
+release/show and resets the host clock. Focus return alone stays inactive until
+left-click capture succeeds. Held, inactive and synthetic presses require a real
+release before a fresh active press; if a release was missed while away, one
+extra press/release may be needed. Host focus events dispatch through the same
+headless-tested state transitions. Full capture diagnostics/modes are CE-015;
+resize/DPI/minimize policy remains CE-016.
 
 The limited OBJ loader separates `load_obj(path)` filesystem opening from
 `loader::obj::parse_obj(reader, path)` parsing. Both return `Result<Mesh, ObjError>`;
