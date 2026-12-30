@@ -15,8 +15,8 @@ or reviewed, following the owner's instruction.
 
 Loaded executable SHA256:
 `0d063fe44064b8710f778b4598abd069ceecb699843120e108c1348911e555be`.
-Metadata identifies the selected Wayland/Vulkan Intel/Dell target and verified
-reference assets. This is a short plumbing/route smoke, not the three full
+Metadata records Wayland/Vulkan Intel, the actual display details and verified
+reference assets; this short check does not establish the approved Dell baseline. This is a short plumbing/route smoke, not the three full
 protocol runs or performance acceptance. The prior CE-019 owner observation
 confirmed initial scene and Escape; normal close and broader native lifecycle
 checks remain open. No G1/G2/G3 gate is accepted.

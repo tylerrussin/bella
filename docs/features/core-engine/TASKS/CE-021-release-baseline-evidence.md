@@ -2,7 +2,7 @@
 
 Milestone: M4. Gate: G1. Traceability: FR-06.
 
-Status: Timing evidence collection in progress; CPU sampling permission and usable allocation profiler remain blocked. No FR-06 or gate acceptance.
+Status: Blocked — three off-target diagnostic runs preserved and independently verified; approved Dell baseline and CPU/allocation profiles missing. Work stopped at owner request; see [evidence](../EVIDENCE/performance-baseline.md).
 
 Dependencies: [CE-006](CE-006-atomic-reference-startup.md), [CE-012](CE-012-perspective-depth-regressions.md), [CE-017](CE-017-display-errors-and-exit.md), [CE-018](CE-018-performance-protocol.md), [CE-019](CE-019-frame-timing-capture.md), [CE-020](CE-020-repeatable-camera-route.md)
 

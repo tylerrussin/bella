@@ -431,7 +431,7 @@ pitch, mouse consumption, clipping classifications and UV/reciprocal-w
 interpolation, OBJ indices with `tests/fixtures/triangle.obj`, frame clearing,
 depth draw order, degenerate rasterization, and a visible/empty full-pipeline
 frame. It does not start a window or load local demo assets. The current harness has
-86 tests and includes guarded last-row/column coverage, inclusive near/far
+106 tests and includes guarded last-row/column coverage, inclusive near/far
 clipping, nonuniform perspective-texture and depth-order regressions, and
 headless navigation/focus/capture/presentation/recovery state checks. These do
 not establish native lifecycle effects or visual/performance acceptance. The
@@ -480,3 +480,10 @@ Wayland capability probing is now isolated in a bounded private child process,
 pinned to the running Linux executable. The parent retains no temporary registry
 userdata. This avoids the locked binding's queue-teardown warning without unsafe
 code or a dependency change; child outcomes and timeout/unlink cleanup are tested.
+
+The approved camera route is available with `BELLA_TIMING_REPLAY=reference-v1`
+together with a new `BELLA_TIMING_CAPTURE` directory. See
+[replay commands](features/core-engine/EVIDENCE/ce-020-reference-replay.md).
+Its native short check passed; three subsequent full captures were off-target
+built-in-display diagnostics. [Performance evidence](features/core-engine/EVIDENCE/performance-baseline.md)
+remains blocked, and no readiness gate is accepted. The owner stopped this run.
