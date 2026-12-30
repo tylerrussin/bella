@@ -464,3 +464,19 @@ default panic hook can still print details and unrelated panics propagate. Bound
 They establish process survival, with an observed registry cleanup warning,
 not visual, lifecycle or performance acceptance. Full native acceptance and
 the 800×600 60 FPS target still require separate evidence.
+
+## Opt-in timing
+
+Set `BELLA_TIMING_CAPTURE` to a new output directory before launching the release
+binary. `BELLA_TIMING_SMOKE=1` selects1-second warmup and2-second live capture;
+otherwise telemetry uses the approved10-second/60-second live window. Disabled
+telemetry has no persistent sample vector or per-frame accounting. See
+[CE-019 commands](features/core-engine/EVIDENCE/ce-019-frame-timing.md) for raw
+rows, provenance, stage meanings and interruption rules. Live telemetry is
+instrumentation only; comparable route work is CE-020. The integrated smoke and
+owner initial-scene/Escape observation are in [native evidence](features/core-engine/EVIDENCE/ce-019-native-smoke.md).
+
+Wayland capability probing is now isolated in a bounded private child process,
+pinned to the running Linux executable. The parent retains no temporary registry
+userdata. This avoids the locked binding's queue-teardown warning without unsafe
+code or a dependency change; child outcomes and timeout/unlink cleanup are tested.
