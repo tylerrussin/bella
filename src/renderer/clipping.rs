@@ -1,6 +1,26 @@
 use crate::geometry::Triangle;
 use crate::math::vec3::Vec3;
 use crate::math::vec2::Vec2;
+use crate::math::mat4::Projection;
+
+/// Interpolate ordinary UVs through both view planes before the perspective divide.
+pub(crate) fn clip_view(triangle: &Triangle, projection: &Projection) -> impl Iterator<Item = Triangle> {
+    let (near, far) = projection.planes();
+    clip_z(triangle, near, 1.0).flat_map(move |part| clip_z(&part, far, -1.0))
+}
+
+fn clip_z(triangle: &Triangle, z: f32, normal_z: f32) -> impl Iterator<Item = Triangle> + use<> {
+    let mut first = Triangle::default();
+    let mut second = Triangle::default();
+    let count = triangle_clip_against_plane(
+        Vec3::point(0.0, 0.0, z),
+        Vec3::direction(0.0, 0.0, normal_z),
+        triangle,
+        &mut first,
+        &mut second,
+    );
+    [first, second].into_iter().take(count)
+}
 
 pub fn triangle_clip_against_plane(plane_p: Vec3, mut plane_n: Vec3, in_tri: &Triangle, out_tri1: &mut Triangle, out_tri2: &mut Triangle) -> usize {
     // Confirm plane is normalised
@@ -11,8 +31,16 @@ pub fn triangle_clip_against_plane(plane_p: Vec3, mut plane_n: Vec3, in_tri: &Tr
         plane_n.dot(p) - plane_n.dot(plane_p)
     };
 
-    // Create two temporary storage arrays to classify points either side of plane
-    // If distance sign is positive, piont lies on "inside" of plane
+    let inside = in_tri.p.map(|p| dist(p) >= 0.0);
+    if inside.iter().all(|&keep| keep) {
+        *out_tri1 = in_tri.clone();
+        return 1;
+    }
+    if !inside.iter().any(|&keep| keep) {
+        return 0;
+    }
+
+    // Only crossing triangles need classification storage.
     let mut inside_points: Vec<Vec3> = Vec::new();
     let mut outside_points: Vec<Vec3> = Vec::new();
 
@@ -23,13 +51,19 @@ pub fn triangle_clip_against_plane(plane_p: Vec3, mut plane_n: Vec3, in_tri: &Tr
 
 
 
+    // Grouping vertices by side reverses cyclic order exactly when the
+    // middle vertex is the only one on its side. Keep UVs paired on swaps.
+    let reverse = |tri: &mut Triangle| {
+        tri.p.swap(1, 2);
+        tri.uv.swap(1, 2);
+    };
+
     // Classify each point
-    for i in 0..3 {
+    for (i, keep) in inside.into_iter().enumerate() {
         let p = in_tri.p[i];
         let uv = in_tri.uv[i];
 
-        let d = dist(p);
-        if d >= 0.0 {
+        if keep {
             inside_points.push(p);
             inside_uvs.push(uv);
         } else {
@@ -53,18 +87,6 @@ pub fn triangle_clip_against_plane(plane_p: Vec3, mut plane_n: Vec3, in_tri: &Tr
     };
 
 
-    // clissify triangle points, and break the input triangleing
-    // into smaller output triangles. there are four possible outcomes
-    
-    if inside_points.len() == 0 {
-        // All points lie on outside so can clip whole triangle
-        return 0;
-    }
-    if inside_points.len() == 3 {
-        // All points lie on the inside of plane, so do nothing
-        *out_tri1 = in_tri.clone();
-        return 1;
-    }
     if inside_points.len() == 1 && outside_points.len() == 2 {
         // Triangle should be clipped. as two points ie outside
         // the plane, the triangle simple becoms a smaller triangle
@@ -97,7 +119,10 @@ pub fn triangle_clip_against_plane(plane_p: Vec3, mut plane_n: Vec3, in_tri: &Tr
             outside_uvs[1],
         );
 
-        return 1; // return newly formed single tringle
+        if inside[1] {
+            reverse(out_tri1);
+        }
+        return 1;
     }
     if inside_points.len() == 2 && outside_points.len() == 1 {
         // Triangle should be clippled. two points lie inside the plane,
@@ -144,7 +169,13 @@ pub fn triangle_clip_against_plane(plane_p: Vec3, mut plane_n: Vec3, in_tri: &Tr
         );
 
 
-        return 2; // return two newly formed triangles which form a quad
+        // The shared edge must run in opposite directions in the two pieces.
+        if !inside[1] {
+            reverse(out_tri1);
+        } else {
+            reverse(out_tri2);
+        }
+        return 2;
     }
     return 0;
 }

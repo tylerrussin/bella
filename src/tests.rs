@@ -1848,3 +1848,157 @@ mod ce010 {
         assert!(pixels.iter().all(|&p| !p));
     }
 }
+
+mod ce011 {
+    use super::*;
+    use crate::renderer::clipping::clip_view;
+
+    fn projection() -> Projection {
+        Projection::new(90.0, 1.0, 2.0, 4.0).unwrap()
+    }
+
+    // Project to approximately (2,14), (8,2), (14,14) for every depth set.
+    fn triangle([a, b, c]: [f32; 3]) -> Triangle {
+        Triangle {
+            p: [
+                Vec3::point(-0.75 * a, -0.75 * a, a),
+                Vec3::point(0.0, 0.75 * b, b),
+                Vec3::point(0.75 * c, -0.75 * c, c),
+            ],
+            uv: [
+                Vec2 {
+                    u: 0.0,
+                    v: 0.0,
+                    w: 1.0,
+                },
+                Vec2 {
+                    u: 0.0,
+                    v: 1.0,
+                    w: 1.0,
+                },
+                Vec2 {
+                    u: 1.0,
+                    v: 0.0,
+                    w: 1.0,
+                },
+            ],
+            c: 0.75,
+            avg_z: 3.25,
+        }
+    }
+
+    fn normal(tri: &Triangle) -> Vec3 {
+        (tri.p[1] - tri.p[0]).cross(tri.p[2] - tri.p[0])
+    }
+
+    #[test]
+    fn ce011_view_splits_preserve_winding_area_and_source_attributes() {
+        // For [1,3,6] the discarded corner fractions are 1/2 * 1/5 at
+        // near and 2/5 * 2/3 at far, leaving 19/30 of the original area.
+        for (depths, counts, fraction) in [
+            ([3.0, 3.0, 3.0], 1..=1, 1.0),
+            ([4.0, 4.0, 4.0], 1..=1, 1.0),
+            ([6.0, 6.0, 6.0], 0..=0, 0.0),
+            ([3.0, 5.0, 5.0], 1..=1, 0.25),
+            ([3.0, 3.0, 5.0], 2..=2, 0.75),
+            ([1.0, 3.0, 3.0], 2..=2, 0.75),
+            ([1.0, 1.0, 3.0], 1..=1, 0.25),
+            ([1.0, 3.0, 6.0], 3..=4, 19.0 / 30.0),
+        ] {
+            let mut source = triangle(depths);
+            let [a, b, c] = source.p;
+            for order in 0..6 {
+                if order == 3 {
+                    source.p.swap(1, 2);
+                    source.uv.swap(1, 2);
+                }
+                let n = normal(&source);
+                let outputs: Vec<_> = clip_view(&source, &projection()).collect();
+                // A different diagonal can subdivide the two-plane case differently.
+                assert!(counts.contains(&outputs.len()));
+                let mut area = 0.0;
+                for out in outputs {
+                    let signed = normal(&out).dot(n) / n.dot(n);
+                    assert!(signed > 0.0);
+                    area += signed;
+                    close(out.c, 0.75);
+                    close(out.avg_z, 3.25);
+                    for (p, uv) in out.p.into_iter().zip(out.uv) {
+                        assert!((2.0 - 1e-5..=4.0 + 1e-5).contains(&p.z));
+                        close(uv.w, 1.0);
+                        // UVs are the original C and B weights in view space.
+                        same_position(p, a + (b - a) * uv.v + (c - a) * uv.u);
+                    }
+                }
+                close(area, fraction);
+                source.p.rotate_left(1);
+                source.uv.rotate_left(1);
+            }
+        }
+    }
+
+    fn draw(depths: [f32; 3]) -> (Vec<u8>, Vec<f32>) {
+        let mut frame = vec![99; 16 * 16 * 4];
+        let mut depth = vec![0.0; 16 * 16];
+        let mut target =
+            RenderTarget::new(Extent::new(16, 16).unwrap(), &mut frame, &mut depth).unwrap();
+        target.clear();
+        let texels: Vec<u8> = (0..25).flat_map(|i| [i % 5, i / 5, 127, 255]).collect();
+        render_mesh(
+            &mut target,
+            &Mesh {
+                tris: vec![triangle(depths)],
+            },
+            Vec3::default(),
+            Vec3::direction(0.0, 0.0, 1.0),
+            &projection(),
+            &identity(),
+            TextureView::new(5, 5, &texels).unwrap(),
+        );
+        (frame, depth)
+    }
+
+    #[test]
+    fn ce011_inclusive_planes_and_boundary_only_contacts() {
+        for (z, expected) in [(2.0, 0.0), (3.0, 2.0 / 3.0), (4.0, 1.0)] {
+            let (_, depth) = draw([z; 3]);
+            close(depth[8 * 16 + 8], expected);
+        }
+        for depths in [
+            [1.0; 3],
+            [5.0; 3],
+            [4.0, 5.0, 5.0],
+            [4.0, 4.0, 5.0],
+            [2.0, 1.0, 1.0],
+            [2.0, 2.0, 1.0],
+        ] {
+            let (frame, depth) = draw(depths);
+            assert!(frame.chunks_exact(4).all(|p| p == [0, 0, 0, 255]));
+            assert!(depth.iter().all(|&z| z == f32::INFINITY));
+        }
+    }
+
+    #[test]
+    fn ce011_both_plane_crossing_samples_nonuniform_texture() {
+        let (frame, depth) = draw([1.0, 3.0, 6.0]);
+        // Solve barycentrics on the original projected triangle, independently
+        // of its clipping diagonal. Samples avoid texel and clip boundaries.
+        for (x, y) in [(7, 5), (10, 9), (9, 11), (12, 13), (3, 13), (13, 13)] {
+            let b = (14.0 - (y as f32 + 0.5)) / 12.0;
+            let c = (x as f32 + 0.5 - 2.0 - 6.0 * b) / 12.0;
+            let a = 1.0 - b - c;
+            let inv_z = a + b / 3.0 + c / 6.0;
+            let index = y * 16 + x;
+            let pixel = &frame[4 * index..4 * index + 4];
+            if (0.25..=0.5).contains(&inv_z) {
+                let col = (4.0 * c / 6.0 / inv_z) as u8;
+                let row = (4.0 * b / 3.0 / inv_z) as u8;
+                assert_eq!(pixel, [col, row, 127, 255]);
+                close(depth[index], 2.0 - 4.0 * inv_z);
+            } else {
+                assert_eq!(pixel, [0, 0, 0, 255]);
+                assert_eq!(depth[index], f32::INFINITY);
+            }
+        }
+    }
+}

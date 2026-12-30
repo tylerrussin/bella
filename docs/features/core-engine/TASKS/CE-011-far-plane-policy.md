@@ -2,7 +2,7 @@
 
 Milestone: M2. Gate: G1. Traceability: FR-02; Q3.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Implemented and headless verified. [View clipping evidence](../EVIDENCE/ce-011-view-clipping.md) awaits integration review.
 
 Dependencies: [CE-002](CE-002-g1-behavior-decisions.md), [CE-008](CE-008-shared-projection-config.md)
 

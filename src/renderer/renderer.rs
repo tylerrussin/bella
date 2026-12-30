@@ -8,6 +8,7 @@ use crate::math::mat4::{
 
 use super::{
     calculate_lighting,
+    clipping::clip_view,
     fill_triangle,
     RenderTarget, TextureView,
     triangle_clip_against_plane,
@@ -26,7 +27,6 @@ pub fn render_mesh(
 ) {
 
     let (width, height) = target.dimensions();
-    let (near, _) = projection.planes();
     let v_target = camera + look_dir;
 
     let v_up = Vec3::direction(0.0, 1.0, 0.0);
@@ -97,39 +97,10 @@ pub fn render_mesh(
                 avg_z: (viewed_p0.z + viewed_p1.z + viewed_p2.z) / 3.0,
             };
 
-            // Clip viewed triangle against near plane, this could form two additional triangles
-            let mut clipped = [
-                Triangle::default(),
-                Triangle::default(),
-            ];
-
-            let (first, rest) = clipped.split_at_mut(1);
-
-            let n_clipped_triangles = triangle_clip_against_plane(
-                Vec3::point(0.0, 0.0, near),
-                Vec3::direction(0.0, 0.0, 1.0),
-                &tri_viewed,
-                &mut first[0],
-                &mut rest[0],
-            );
-
-            for n in 0..n_clipped_triangles {
-
-
-                // Project triangles from 3D --> 2D
+            for clipped in clip_view(&tri_viewed, projection) {
                 let mut tri_projected = Triangle {
-                    p: [
-                        clipped[n].p[0].matrix_multiply_vector(projection.matrix()),
-                        clipped[n].p[1].matrix_multiply_vector(projection.matrix()),
-                        clipped[n].p[2].matrix_multiply_vector(projection.matrix()),
-                    ],
-                    uv: [
-                        clipped[n].uv[0],
-                        clipped[n].uv[1],
-                        clipped[n].uv[2],
-                    ],
-                    c: clipped[n].c,
-                    avg_z: clipped[n].avg_z,
+                    p: clipped.p.map(|p| p.matrix_multiply_vector(projection.matrix())),
+                    ..clipped
                 };
 
                 // Save projection w
