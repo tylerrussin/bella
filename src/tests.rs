@@ -2525,3 +2525,174 @@ mod ce017 {
         }
     }
 }
+
+mod ce012 {
+    use super::*;
+
+    const PIXELS: usize = 16 * 16;
+    const FRAME_END: usize = 4 + 4 * PIXELS;
+
+    fn guarded_frame(draw: impl FnOnce(&mut RenderTarget<'_>)) -> (Vec<u8>, Vec<f32>) {
+        let mut frame = vec![83; FRAME_END + 4];
+        let mut depth = vec![-7.0; PIXELS + 2];
+        let mut target = RenderTarget::new(
+            Extent::new(16, 16).unwrap(),
+            &mut frame[4..FRAME_END],
+            &mut depth[1..=PIXELS],
+        )
+        .unwrap();
+        target.clear();
+        draw(&mut target);
+        assert_eq!(&frame[..4], &[83; 4]);
+        assert_eq!(&frame[FRAME_END..], &[83; 4]);
+        assert_eq!((depth[0], depth[PIXELS + 1]), (-7.0, -7.0));
+        (frame[4..FRAME_END].to_vec(), depth[1..=PIXELS].to_vec())
+    }
+
+    fn draw(target: &mut RenderTarget<'_>, tris: Vec<Triangle>, texture: TextureView<'_>) {
+        render_mesh(
+            target,
+            &Mesh { tris },
+            Vec3::default(),
+            Vec3::direction(0.0, 0.0, 1.0),
+            &Projection::new(90.0, 1.0, 2.0, 16.0).unwrap(),
+            &identity(),
+            texture,
+        );
+    }
+
+    // Nominal projected positions A=(2,14), B=(8,2), C=(cx,14).
+    fn triangle([a, b, c]: [f32; 3], cx: f32) -> Triangle {
+        Triangle {
+            p: [
+                Vec3::point(-0.75 * a, -0.75 * a, a),
+                Vec3::point(0.0, 0.75 * b, b),
+                Vec3::point((cx / 8.0 - 1.0) * c, -0.75 * c, c),
+            ],
+            uv: [
+                Vec2 {
+                    u: 0.0,
+                    v: 0.0,
+                    w: 1.0,
+                },
+                Vec2 {
+                    u: 0.0,
+                    v: 1.0,
+                    w: 1.0,
+                },
+                Vec2 {
+                    u: 1.0,
+                    v: 0.0,
+                    w: 1.0,
+                },
+            ],
+            ..Triangle::default()
+        }
+    }
+
+    fn perspective(az: f32, screen_clip: bool) {
+        let cx = if screen_clip { 22.0 } else { 14.0 };
+        let texels: Vec<u8> = (0..81).flat_map(|i| [i % 9, i / 9, 173, 0]).collect();
+        let mut tri = triangle([az, 4.0, 8.0], cx);
+        let mut samples = [(8, 7), if screen_clip { (15, 9) } else { (10, 11) }];
+        // Rotate the right crossing through top, left and bottom. The original
+        // projected barycentric weights remain the same for each paired sample.
+        let original = samples;
+        for _ in 0..if screen_clip { 4 } else { 1 } {
+            let (frame, depth) = guarded_frame(|target| {
+                draw(
+                    target,
+                    vec![tri.clone()],
+                    TextureView::new(9, 9, &texels).unwrap(),
+                )
+            });
+            for ((x, y), (px, py)) in original.into_iter().zip(samples) {
+                // Solve y = 14 - 12b, x = 2 + 6b + (cx-2)c at the pixel center.
+                let b = (14.0 - (y as f32 + 0.5)) / 12.0;
+                let c = (x as f32 + 0.5 - 2.0 - 6.0 * b) / (cx - 2.0);
+                let inv_z = (1.0 - b - c) / az + b / 4.0 + c / 8.0;
+                let u = (c / 8.0) / inv_z;
+                let v = (b / 4.0) / inv_z;
+                let i = py * 16 + px;
+                let expected = [(8.0 * u) as u8, (8.0 * v) as u8, 173, 255];
+                assert_eq!(&frame[i * 4..i * 4 + 4], &expected, "pixel ({px},{py})");
+                close(depth[i], (8.0 / 7.0) * (1.0 - 2.0 * inv_z));
+            }
+            tri.p = tri.p.map(|p| Vec3::point(-p.y, p.x, p.z));
+            samples = samples.map(|(x, y)| (y, 15 - x));
+        }
+    }
+
+    #[test]
+    fn ce012_unclipped_perspective() {
+        perspective(3.0, false);
+    }
+
+    #[test]
+    fn ce012_near_clipped_perspective() {
+        perspective(1.0, false);
+    }
+
+    #[test]
+    fn ce012_each_screen_edge_perspective() {
+        perspective(3.0, true);
+    }
+
+    #[test]
+    fn ce012_near_then_each_screen_edge_perspective() {
+        perspective(1.0, true);
+    }
+
+    #[test]
+    fn ce012_opaque_draw_order_and_equal_depth_first_write() {
+        let red = [255, 0, 0, 0];
+        let blue = [0, 0, 255, 0];
+        for second_z in [4.0, 8.0] {
+            for reverse in [false, true] {
+                let mut draws = [(4.0, red), (second_z, blue)];
+                if reverse {
+                    draws.reverse();
+                }
+                let (frame, depth) = guarded_frame(|target| {
+                    for (z, color) in draws {
+                        draw(
+                            target,
+                            vec![triangle([z; 3], 14.0)],
+                            TextureView::new(1, 1, &color).unwrap(),
+                        );
+                    }
+                });
+                let i = 8 * 16 + 8;
+                let expected = if second_z == 4.0 && reverse {
+                    blue
+                } else {
+                    red
+                };
+                assert_eq!(&frame[4 * i..4 * i + 3], &expected[..3]);
+                assert_eq!(frame[4 * i + 3], 255);
+                close(depth[i], 4.0 / 7.0);
+            }
+        }
+    }
+
+    #[test]
+    fn ce012_empty_degenerate_and_invalid_fragments_leave_clear_buffers() {
+        let (frame, depth) = guarded_frame(|target| {
+            let texture = TextureView::new(1, 1, &[255; 4]).unwrap();
+            draw(target, vec![triangle([4.0; 3], 14.0)], texture);
+            target.clear();
+            draw(target, vec![], texture);
+            let mut degenerate = triangle([4.0; 3], 14.0);
+            degenerate.p[2] = degenerate.p[1];
+            draw(target, vec![degenerate], texture);
+            // Finite perspective attributes can still overflow during recovery.
+            for (u, w) in [(f32::MAX, 0.125), (1.0, 0.0), (1.0, f32::NAN)] {
+                let mut tri = screen_triangle(0.25);
+                tri.uv = [Vec2 { u, v: 0.5, w }; 3];
+                fill_triangle(target, &tri, texture);
+            }
+        });
+        assert!(frame.chunks_exact(4).all(|pixel| pixel == [0, 0, 0, 255]));
+        assert!(depth.iter().all(|&z| z == f32::INFINITY));
+    }
+}
