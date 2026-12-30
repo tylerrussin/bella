@@ -2442,6 +2442,50 @@ mod ce017 {
     }
 
     #[test]
+    fn fatal_surface_device_panics_reach_cleanup_but_validation_panics_propagate() {
+        for operation in ["get_current_texture_view", "present"] {
+            let prefix =
+                format!("Error in Surface::{operation}: Validation Error\n\nCaused by:\n    ");
+            for cause in ["Not enough memory left", "Parent device is lost"] {
+                let failure = native("Presentation", || panic!("{prefix}{cause}\n")).unwrap_err();
+                assert!(failure.cause.contains(cause));
+                let cursor = ExitCursor::default();
+                assert_eq!(
+                    display_exit(&cursor, &mut demo(), &failure.cause),
+                    ExitWithCode(1)
+                );
+                assert!(cursor.released.get() && cursor.visible.get());
+            }
+            let invalid = std::panic::catch_unwind(|| {
+                native("Presentation", || {
+                    panic!("{prefix}Surface image is already acquired\n")
+                })
+            });
+            assert!(invalid.is_err());
+        }
+        let unrelated = std::panic::catch_unwind(|| {
+            native("Presentation", || {
+                panic!("Error in Device::create_buffer: Parent device is lost")
+            })
+        });
+        assert!(unrelated.is_err());
+    }
+
+    #[test]
+    fn missing_adapter_override_is_only_translated_during_pixels_creation() {
+        let message = "WGPU_ADAPTER_NAME set but no matching adapter found!";
+        let failure = native("Pixels creation", || panic!("{message}")).unwrap_err();
+        assert_eq!(failure.cause, message);
+        assert!(
+            std::panic::catch_unwind(|| native("Presentation", || panic!("{message}"))).is_err()
+        );
+        assert!(
+            std::panic::catch_unwind(|| native("Pixels creation", || panic!("{message} other")))
+                .is_err()
+        );
+    }
+
+    #[test]
     fn escape_and_close_exit_in_every_navigation_state() {
         for escape in [false, true] {
             for state in [

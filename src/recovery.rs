@@ -37,7 +37,8 @@ impl Failure {
 }
 
 // winit 0.28 has no fallible Linux EventLoop constructor. wgpu 0.16 can
-// panic inside Surface::configure, including during pixels' internal retry.
+// panic when configuring, acquiring or presenting a surface, or when
+// WGPU_ADAPTER_NAME selects no adapter during pixels creation.
 // Only these known fatal paths are translated. Never reuse a panicked device.
 pub fn native<T>(operation: &'static str, call: impl FnOnce() -> T) -> Result<T, Failure> {
     catch_unwind(AssertUnwindSafe(call)).map_err(|payload| {
@@ -46,15 +47,30 @@ pub fn native<T>(operation: &'static str, call: impl FnOnce() -> T) -> Result<T,
             .map(String::as_str)
             .or_else(|| payload.downcast_ref::<&str>().copied())
             .unwrap_or("");
-        if [
-            "Failed to initialize any backend!",
-            "Failed to initialize X11 backend",
-            "Failed to initialize Wayland backend",
-            "Unknown environment variable value for WINIT_UNIX_BACKEND",
-            "Error in Surface::configure:",
-        ]
-        .iter()
-        .any(|prefix| text.starts_with(prefix))
+        let missing_adapter = operation == "Pixels creation"
+            && text == "WGPU_ADAPTER_NAME set but no matching adapter found!";
+        // wgpu labels even these device failures "Validation Error". Keep
+        // unrelated validation failures on the normal panic path.
+        let surface_cause = text
+            .strip_prefix("Error in Surface::get_current_texture_view:")
+            .or_else(|| text.strip_prefix("Error in Surface::present:"))
+            .and_then(|details| details.lines().last())
+            .map(str::trim);
+        let device_failure = matches!(
+            surface_cause,
+            Some("Not enough memory left" | "Parent device is lost")
+        );
+        if missing_adapter
+            || device_failure
+            || [
+                "Failed to initialize any backend!",
+                "Failed to initialize X11 backend",
+                "Failed to initialize Wayland backend",
+                "Unknown environment variable value for WINIT_UNIX_BACKEND",
+                "Error in Surface::configure:",
+            ]
+            .iter()
+            .any(|prefix| text.starts_with(prefix))
         {
             Failure {
                 operation,
