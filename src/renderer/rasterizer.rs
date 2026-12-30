@@ -24,21 +24,28 @@ fn edge(a: Vec3, b: Vec3, p: Vec3) -> f32 {
         - (p.y - a.y) * (b.x - a.x)
 }
 
-fn sample_texture(texture: &[&str], u: f32, v: f32) -> (u8, u8, u8) {
-    let height = texture.len();
-    let width = texture[0].len();
+fn sample_texture(pixels: &Vec<u8>, width: u32, height: u32, u: f32, v: f32) -> (f32, f32, f32) {
+    
 
-    let x = (u.clamp(0.0, 1.0) * (width - 1) as f32) as usize;
-    let y = (v.clamp(0.0, 1.0) * (height - 1) as f32) as usize;
 
-    let c = texture[y].as_bytes()[x] as char;
 
-    match c {
-        'R' => (150, 55, 40),
-        'W' => (200, 190, 170),
-        _ => (255, 0, 255),
-    }
+    let x = (u.clamp(0.0, 1.0) * (width - 1) as f32) as u32;
+    let y = (v.clamp(0.0, 1.0) * (height - 1) as f32) as u32;
+
+
+    let index = ((y * width + x) * 4) as usize;
+
+    let c = (
+        pixels[index] as f32,
+        pixels[index + 1] as f32,
+        pixels[index + 2] as f32
+    );
+
+    c
 }
+
+
+
 
 pub fn fill_triangle(
     frame: &mut [u8],
@@ -46,6 +53,9 @@ pub fn fill_triangle(
     tri: &Triangle,
     width: usize,
     height: usize,
+    pixels: &Vec<u8>,
+    texture_width: u32,
+    texture_height: u32,
 ) {
     let p0 = tri.p[0];
     let p1 = tri.p[1];
@@ -104,15 +114,23 @@ pub fn fill_triangle(
                 if depth < depth_buffer[index] {
                     depth_buffer[index] = depth;
 
-                    let u =
+                    let u_over_w =
                         w0 * tri.uv[0].u +
                         w1 * tri.uv[1].u +
                         w2 * tri.uv[2].u;
 
-                    let v =
+                    let v_over_w =
                         w0 * tri.uv[0].v +
                         w1 * tri.uv[1].v +
                         w2 * tri.uv[2].v;
+
+                    let one_over_w =
+                        w0 * tri.uv[0].w +
+                        w1 * tri.uv[1].w +
+                        w2 * tri.uv[2].w;
+
+                    let u = u_over_w / one_over_w;
+                    let v = v_over_w / one_over_w;
 
                     let texture = [
                     "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
@@ -120,30 +138,40 @@ pub fn fill_triangle(
                     "RRRRRRRWWRRRRRRRWWRRRRRRRWWRRRRR",
                     "RRRRRRRWWRRRRRRRWWRRRRRRRWWRRRRR",
                     "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
-                    "WWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
-                    "WWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
-                    "WWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
+                    "RWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
+                    "RWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
+                    "RWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
                     "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
                     "RRRRRRRWWRRRRRRRWWRRRRRRRWWRRRRR",
                     "RRRRRRRWWRRRRRRRWWRRRRRRRWWRRRRR",
                     "RRRRRRRWWRRRRRRRWWRRRRRRRWWRRRRR",
                     "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
-                    "WWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
-                    "WWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
-                    "WWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
+                    "RWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
+                    "RWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
+                    "RWWRRRRRRRWWRRRRRRRWWRRRRRRRWWRRR",
                     "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
                     ];
 
-                    let color = sample_texture(&texture, u, v);
+
+
+
+                    let color = sample_texture(&pixels, texture_width, texture_height, u, v);
+
+                    let new_color = (
+                        (tri.c * color.0) as u8,
+                        (tri.c * color.1) as u8,
+                        (tri.c * color.2) as u8
+
+                    );
 
                     set_pixel(
                         frame,
                         x,
                         y,
                         width,
-                        color.0,
-                        color.1,
-                        color.2,
+                        new_color.0,
+                        new_color.1,
+                        new_color.2,
                     );
                 }
             }

@@ -28,6 +28,9 @@ pub fn render_screen(
     theta: f32,
     width: u32,
     height: u32,
+    pixels: &Vec<u8>,
+    texture_width: u32,
+    texture_height: u32,
 ) {
     reset_screen(frame);
     depth_buffer.fill(f32::INFINITY);
@@ -42,6 +45,27 @@ pub fn render_screen(
     mat_world = multiply_matrix(&mat_world, &mat_rot_z);
     mat_world = multiply_matrix(&mat_world, &mat_trans);
 
+    render_mesh(
+        frame, depth_buffer, mesh, camera, look_dir, projection, &mat_world,
+        width, height, pixels, texture_width, texture_height,
+    );
+}
+
+// Draw a world-space mesh without clearing. Scene batches share one depth buffer.
+pub fn render_mesh(
+    frame: &mut [u8],
+    depth_buffer: &mut [f32],
+    mesh: &Mesh,
+    camera: Vec3,
+    look_dir: Vec3,
+    projection: &Mat4x4,
+    mat_world: &Mat4x4,
+    width: u32,
+    height: u32,
+    pixels: &Vec<u8>,
+    texture_width: u32,
+    texture_height: u32,
+) {
 
     let v_target = camera + look_dir;
 
@@ -69,16 +93,16 @@ pub fn render_screen(
 
         let tri_transformed = Triangle {
             p: [
-                tri.p[0].matrix_multiply_vector(&mat_world),
-                tri.p[1].matrix_multiply_vector(&mat_world),
-                tri.p[2].matrix_multiply_vector(&mat_world),
+                tri.p[0].matrix_multiply_vector(mat_world),
+                tri.p[1].matrix_multiply_vector(mat_world),
+                tri.p[2].matrix_multiply_vector(mat_world),
             ],
             uv: [
                 tri.uv[0],
                 tri.uv[1],
                 tri.uv[2],
             ],
-            c: (255, 255, 255),
+            c: 0.0,
             avg_z: 0.0,
         };
 
@@ -94,7 +118,7 @@ pub fn render_screen(
 
         if (normal.dot(camera_ray)) < 0.0 {
 
-            let color = calculate_lighting(normal);
+            let intensity = calculate_lighting(normal);
 
 
 
@@ -115,7 +139,7 @@ pub fn render_screen(
                     tri_transformed.uv[1],
                     tri_transformed.uv[2],
                 ],
-                c: color,
+                c: intensity,
                 avg_z: (viewed_p0.z + viewed_p1.z + viewed_p2.z) / 3.0,
             };
 
@@ -153,6 +177,24 @@ pub fn render_screen(
                     c: clipped[n].c,
                     avg_z: clipped[n].avg_z,
                 };
+
+                // Save projection w
+                let w0 = tri_projected.p[0].w;
+                let w1 = tri_projected.p[1].w;
+                let w2 = tri_projected.p[2].w;
+
+                // Prepare perspective-correct texture coordinates
+                tri_projected.uv[0].u /= w0;
+                tri_projected.uv[0].v /= w0;
+                tri_projected.uv[0].w = 1.0 / w0;
+
+                tri_projected.uv[1].u /= w1;
+                tri_projected.uv[1].v /= w1;
+                tri_projected.uv[1].w = 1.0 / w1;
+
+                tri_projected.uv[2].u /= w2;
+                tri_projected.uv[2].v /= w2;
+                tri_projected.uv[2].w = 1.0 / w2;
 
                 // normalize manually
                 tri_projected.p[0] = tri_projected.p[0] / tri_projected.p[0].w;
@@ -268,6 +310,9 @@ pub fn render_screen(
                 t,
                 width as usize,
                 height as usize,
+                &pixels,
+                texture_width,
+                texture_height,
             );
 
             // draw_triangle(

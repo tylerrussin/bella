@@ -22,3 +22,8 @@ target
 
 # Obj files can get large
 *.obj
+!tests/fixtures/*.obj
+!assets/reference/scene.obj
+
+# Isolated agent checkouts (created by scripts/agent-worktree.sh)
+/.worktrees/

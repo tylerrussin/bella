@@ -1,0 +1,27 @@
+ M .gitignore
+ M Cargo.lock
+ M Cargo.toml
+ M README.md
+ M assets/maps/room.mtl
+ M src/app.rs
+ M src/geometry/triangle.rs
+ M src/loader/obj.rs
+ M src/main.rs
+ M src/math/vec2.rs
+ M src/renderer/clipping.rs
+ M src/renderer/lighting.rs
+ M src/renderer/rasterizer.rs
+ M src/renderer/renderer.rs
+?? .agents/
+?? AGENTS.md
+?? DevTextures2/
+?? assets/maps/cube.mtl
+?? assets/maps/cube_texture.png
+?? assets/textures/
+?? docs/
+?? scripts/
+?? src/editor/
+?? src/level.rs
+?? src/scene.rs
+?? src/tests.rs
+?? tests/

@@ -6,7 +6,10 @@ mod camera;
 mod input;
 mod app;
 
-use app::App;
+#[cfg(test)]
+mod tests;
+
+use app::{App, DemoConfig};
 
 use pixels::{Pixels, SurfaceTexture};
 
@@ -27,6 +30,14 @@ use winit::{
 fn main() {
     let width = 800;
     let height = 600;
+
+    let mut app = match App::new(width, height, &DemoConfig::reference(".")) {
+        Ok(app) => app,
+        Err(error) => {
+            eprintln!("Startup failed: {error}");
+            std::process::exit(1);
+        }
+    };
 
     let event_loop = EventLoop::new();
 
@@ -62,8 +73,6 @@ fn main() {
             surface_texture,
         )
         .unwrap();
-
-    let mut app = App::new(width, height);
 
     event_loop.run(
         move |event, _, control_flow| {

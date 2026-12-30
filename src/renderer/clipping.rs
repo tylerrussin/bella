@@ -1,5 +1,6 @@
 use crate::geometry::Triangle;
 use crate::math::vec3::Vec3;
+use crate::math::vec2::Vec2;
 
 pub fn triangle_clip_against_plane(plane_p: Vec3, mut plane_n: Vec3, in_tri: &Triangle, out_tri1: &mut Triangle, out_tri2: &mut Triangle) -> usize {
     // Confirm plane is normalised
@@ -15,16 +16,42 @@ pub fn triangle_clip_against_plane(plane_p: Vec3, mut plane_n: Vec3, in_tri: &Tr
     let mut inside_points: Vec<Vec3> = Vec::new();
     let mut outside_points: Vec<Vec3> = Vec::new();
 
+    // UV arrays
+    let mut inside_uvs: Vec<Vec2> = Vec::new();
+    let mut outside_uvs: Vec<Vec2> = Vec::new();
+
+
+
 
     // Classify each point
-    for &p in &in_tri.p {
+    for i in 0..3 {
+        let p = in_tri.p[i];
+        let uv = in_tri.uv[i];
+
         let d = dist(p);
         if d >= 0.0 {
             inside_points.push(p);
+            inside_uvs.push(uv);
         } else {
             outside_points.push(p);
+            outside_uvs.push(uv);
         }
     }
+
+    // UV version of Vec3 Intersect Plane
+    let interpolate_uv = |start_p: Vec3, end_p: Vec3, start_uv: Vec2, end_uv: Vec2| -> Vec2 {
+        let start_dist = dist(start_p);
+        let end_dist = dist(end_p);
+
+        let t = start_dist / (start_dist - end_dist);
+
+        Vec2 {
+            u: start_uv.u + t * (end_uv.u - start_uv.u),
+            v: start_uv.v + t * (end_uv.v - start_uv.v),
+            w: start_uv.w + t * (end_uv.w - start_uv.w),
+        }
+    };
+
 
     // clissify triangle points, and break the input triangleing
     // into smaller output triangles. there are four possible outcomes
@@ -48,11 +75,27 @@ pub fn triangle_clip_against_plane(plane_p: Vec3, mut plane_n: Vec3, in_tri: &Tr
 
         // The inside point is valid, so keep that...
         out_tri1.p[0] = inside_points[0];
+        out_tri1.uv[0] = inside_uvs[0];
 
         // but the two new points are at the locations where the 
         // original sides of the triangle(lines) intersect with the plane
         out_tri1.p[1] = Vec3::intersect_plane(plane_p, plane_n, inside_points[0], outside_points[0]);
         out_tri1.p[2] = Vec3::intersect_plane(plane_p, plane_n, inside_points[0], outside_points[1]);
+
+
+        out_tri1.uv[1] = interpolate_uv(
+            inside_points[0],
+            outside_points[0],
+            inside_uvs[0],
+            outside_uvs[0],
+        );
+
+        out_tri1.uv[2] = interpolate_uv(
+            inside_points[0],
+            outside_points[1],
+            inside_uvs[0],
+            outside_uvs[1],
+        );
 
         return 1; // return newly formed single tringle
     }
@@ -75,12 +118,31 @@ pub fn triangle_clip_against_plane(plane_p: Vec3, mut plane_n: Vec3, in_tri: &Tr
         out_tri1.p[1] = inside_points[1];
         out_tri1.p[2] = Vec3::intersect_plane(plane_p, plane_n, inside_points[0], outside_points[0]);
 
+        out_tri1.uv[0] = inside_uvs[0];
+        out_tri1.uv[1] = inside_uvs[1];
+        out_tri1.uv[2] = interpolate_uv(
+            inside_points[0],
+            outside_points[0],
+            inside_uvs[0],
+            outside_uvs[0],
+        );
+
         // the second triangle is composed of one of the inside points, a
         // new point determined by the intersectio of the other side of the 
         // triangle and the plane, and the newl created point avove
         out_tri2.p[0] = inside_points[1];
         out_tri2.p[1] = out_tri1.p[2];
         out_tri2.p[2] = Vec3::intersect_plane(plane_p, plane_n, inside_points[1], outside_points[0]);
+
+        out_tri2.uv[0] = inside_uvs[1];
+        out_tri2.uv[1] = out_tri1.uv[2];
+        out_tri2.uv[2] = interpolate_uv(
+            inside_points[1],
+            outside_points[0],
+            inside_uvs[1],
+            outside_uvs[0],
+        );
+
 
         return 2; // return two newly formed triangles which form a quad
     }

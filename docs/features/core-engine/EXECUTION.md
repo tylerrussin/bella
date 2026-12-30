@@ -1,0 +1,195 @@
+# Core-engine execution and parallel-agent guide
+
+Reviewed 2026-12-30. This is scheduling guidance, not task completion, product
+approval or authorization to launch agents. Read [PLAN.md](PLAN.md), the assigned
+[task record](TASKS/CE-007-render-buffer-contracts.md), [DECISIONS.md](DECISIONS.md)
+and the [observed architecture](../../architecture.md). The plan/task records
+control direct dependencies and acceptance; resolve disagreement there before
+dispatch. Keep this guide aligned when task dependencies or module boundaries change.
+
+Validation for this planning/setup change: all 39 task records match PLAN.md's
+direct dependency table and the graph is acyclic; changed Markdown links resolve.
+`bash scripts/verify.sh` passed (32 headless tests, scoped rustfmt, Clippy,
+all-target check and debug build), retaining existing warnings. The four helper
+tests passed, and invoking it in the real dirty tree refused without creating a
+worker. No native run, performance measurement or gate review was performed.
+
+## Current readiness and repository assessment
+
+- CE-001–005 report complete with evidence. CE-006 reports implemented and
+  verified within scope, with native visual/lifecycle limitations; consult its
+  [evidence](EVIDENCE/ce-006-startup.md) before treating it as a satisfied prerequisite.
+  Do not silently upgrade its status or use it as G1 acceptance.
+- CE-007, CE-013, CE-018 and CE-023 have satisfied direct task prerequisites in
+  the recorded backlog. CE-018 and CE-023 can gather/specify decisions now;
+  completion still requires the relevant owner answers. Q5–Q10 have no recorded
+  resolution in the current decision register. No readiness gate is passed.
+- Only the primary `main` worktree exists at the time of assessment. Base HEAD
+  is `c501b5e5467422af18c992bf141cf5d299c0b85f`. Much of the implementation,
+  `AGENTS.md`, skills, feature docs, tests, scripts and reference bundle is
+  modified or untracked. HEAD alone cannot reproduce the reviewed tree.
+- The small crate supports headless tests and independently buildable worker
+  branches. Its frequent shared files (`app.rs`, `main.rs`, `tests.rs`, renderer
+  orchestration and central docs) make concurrent editing of one checkout unsafe.
+  Separate worktrees isolate files/indexes; they do not prevent merge conflicts.
+- This change adds a guarded worktree helper, an ignore rule and agent entry-point
+  guidance. It does not commit the dirty baseline, create workers, launch agents
+  or prove a clean-checkout native launch. Parallel dispatch remains blocked on
+  a reviewed committed baseline. No dependency or crate restructuring is needed.
+
+## Dependency order and useful parallel lanes
+
+An arrow means finish and integrate the predecessor before starting dependent
+implementation. All direct dependencies in PLAN.md still apply, including ones
+omitted from these abbreviated chains. These are lanes, not synchronized waves:
+advance a lane whenever its prerequisites are accepted on the integration base.
+
+| Lane | Order | Parallel opportunities and limits |
+| --- | --- | --- |
+| Baseline | CE-001 → CE-002 | Already recorded complete. CE-004 and CE-005 could run after CE-001 alongside decision work; both are now complete. |
+| Startup | CE-002 → CE-003; CE-003 + CE-004 + CE-005 → CE-006 | CE-003/004/005 were independent by dependency, with caller/test conflicts. Do not redo completed work. Reconcile CE-006 evidence before downstream acceptance. |
+| Rendering | CE-007 → CE-008 → {CE-009, CE-010, CE-011} → CE-012 | CE-009/010/011 are a dependency fork, but share `renderer.rs` and tests. Default to CE-009 → CE-010 → CE-011 integration order; this is a conflict-avoidance recommendation, not a new dependency. |
+| Input/host | CE-013 → CE-014 → CE-015 → CE-016 → CE-017 | Can progress alongside rendering with scoped `App` edits. CE-016 also waits for CE-007; CE-017 also waits for CE-006. One host writer at a time. |
+| Performance specification | CE-018 after CE-002 + CE-003 | Can run alongside rendering/host work and world specification. Resolve Q5 with the owner; serialize edits to shared decision/PRD files. |
+| Performance implementation | CE-013 + CE-017 + CE-018 → CE-019 → CE-020 → CE-021 | CE-020 also waits for CE-009. CE-021 also waits for CE-006, CE-012, CE-017 and CE-018. Collect performance alone on a frozen revision, without worker builds competing for CPU/GPU. |
+| G1 acceptance | CE-022 after CE-006–017 + CE-021 | Owner evidence review; CE-021 inherits CE-018–020. G2 runtime waits for the accepted G1 disposition. |
+| World/editor specification | CE-023 → CE-024 → CE-025 | May run before G1 acceptance alongside G1 implementation. CE-023 waits for CE-002. CE-025 inspects prototype code; it does not activate it. |
+| G2 runtime | CE-026 → CE-027 → CE-028 → CE-029 → CE-030 | CE-026 waits for CE-022, CE-023, CE-025. CE-028 also requires CE-009; CE-029 also requires CE-013/014. This is substantially serial; do not overlap CE-026/027 just because modules look separable. CE-030 reviews all G2 criteria and G1 acceptance. |
+| Walking specification | CE-023 + CE-024 → CE-031 | Conditional future scope. May precede G2 acceptance and run alongside CE-025 or G2 runtime once world/editor decisions are accepted. Shared decision docs require one writer. |
+| G3 foundation | CE-030 + CE-031 → {CE-032, CE-034}; CE-032 → CE-033 | CE-034 also requires CE-027/029 (inherited through G2). CE-034 can run alongside CE-032, then CE-033, if bounds/query interfaces are agreed first. |
+| G3 completion | CE-032 + CE-033 + CE-034 → CE-035 → CE-036 → CE-037 → CE-038 → CE-039 | Preserve all additional plan dependencies. Collision, gravity, recovery and host integration build on each other; default to serial execution. CE-039 needs owner G3 review. |
+
+Practical next dispatch after baseline preparation: assign CE-007 to a rendering
+worker, CE-013 to a navigation worker, and one specification worker to CE-018
+then CE-023 (or the reverse). These four tasks are dependency-ready, but two code
+workers plus one specification worker is a conservative maximum with a separate
+integrator. Do not launch extra workers just to fill capacity. The two code
+workers need agreed `App` boundaries; if edits cannot be separated, serialize
+them while continuing specification/review work.
+
+After CE-008, a faster but higher-conflict alternative is separate worktrees for
+CE-009/010/011 from the same accepted base, with frozen render signatures and an
+explicit merge order. Require rebase/conflict review and rerun regressions after
+each integration. Worktree separation alone does not make this a preferred split.
+
+## Ownership and conflicts
+
+| Shared area | Dispatch rule |
+| --- | --- |
+| `src/app.rs` | Rendering worker owns extent/projection/render setup; navigation worker owns elapsed-time/input updates. Record exact functions/fields before overlapping. Signature changes include callers/tests in the same task; renegotiate overlapping methods before editing. |
+| `src/main.rs` | One host worker owns event dispatch, native effects, timing and module declarations at a time. Other tasks request small, explicit wiring changes; their branch must still build. |
+| `src/renderer/renderer.rs` | One writer by default for CE-007–011. Freeze entry-point signatures after CE-008 before any fork. |
+| `src/tests.rs`, fixtures | Each worker adds its own task tests with distinctive names and separate fixtures. Concurrent branch edits are allowed; the integrator preserves both sets when resolving conflicts. Do not split the harness as prerequisite busywork. If a real task adds test modules, wire them into the active harness and explicitly extend the formatting check. |
+| `PLAN.md`, `EXECUTION.md`, `DECISIONS.md`, PRD, architecture, README, AGENTS | Integrator owns scheduling/navigation and shared summary edits. Specification workers own their named contract/report and agreed sections of central docs. Workers include necessary behavior docs in their patch; only the integrator updates the shared dispatch table. Owner decisions must retain actual agreement references. |
+| `Cargo.toml`, `Cargo.lock`, `.gitignore`, verification/setup scripts | Single owner. Parallelism needs no dependency upgrade. Negotiate changes rather than letting several workers regenerate shared configuration. |
+| `EVIDENCE/` | Write separate task-specific reports/logs (`ce-NNN-*`); never overwrite shared `verify.log` concurrently. Gate reviewers assemble final evidence from the accepted integrated revision. |
+| Materials/world/player seams | Before CE-032/034 overlap, agree a minimal shared bounds/query contract from CE-031. One task owns any shared type; both branches must compile independently. If a new cross-task implementation dependency is needed, record it in both task/plan dependencies before dispatch. |
+
+Do not share mutable runtime assets, generated results or a Cargo target directory
+between workers. Cargo's default per-worktree `target/` is sufficient; unset a
+globally shared `CARGO_TARGET_DIR` for these runs. A shared dependency download
+cache is acceptable, with Cargo locks. Run native pointer-capture tests one at a
+time. Pause other builds and native demos during performance measurements.
+
+## Worktree setup and integration
+
+1. Inspect `git status --short`, `git diff` and untracked paths. Review the
+   intended baseline and commit only the explicit source, docs, harness, scripts
+   and approved reference assets needed by the work. Preserve personal art and
+   unrelated changes. Never auto-stage everything, stash the tree, reset it or
+   commit somebody else's work to make a helper pass. If unrelated dirty work
+   must remain here, prepare a separate reviewed integration checkout and use
+   the helper there. A patch of tracked changes alone misses untracked files.
+2. Run `bash scripts/verify.sh` on that baseline. Check the reference bundle and
+   feature/task docs are committed. A commit identifies source, not passed gates.
+   Do not claim baseline preparation was completed by this planning change.
+3. From the clean primary integration checkout, create only prerequisite-ready
+   workers, for example `bash scripts/agent-worktree.sh CE-007` and
+   `bash scripts/agent-worktree.sh CE-013`. Each receives branch `agent/CE-NNN`
+   and directory `.worktrees/CE-NNN` at the exact current HEAD. The helper rejects
+   dirty baselines, missing committed essentials, unknown tasks, existing branches
+   and existing destinations; it never resets or removes them. It does not
+   evaluate task readiness or launch an agent.
+4. Give each editing agent its absolute worktree path and require it to start
+   there, read that worktree's AGENTS/skill instructions, and verify `pwd`, branch
+   and base SHA. In this tool environment, spawned agents otherwise share the
+   parent's directory; branch creation alone does not isolate their edits. Launch
+   only with explicit authorization. Keep `.worktrees/` ignored and local.
+5. Record assignment, dependency evidence, file ownership and expected interfaces
+   below before work starts. Reassign only after a worker stops writing. Workers
+   report changes, checks, limits and exact revision; they do not merge, update
+   other branches or edit the integration checkout. Commits require authorization
+   under the repository skill; include it explicitly in the assignment if needed.
+6. One integrator incorporates each reviewed patch/commit, with merge/commit
+   authorization as applicable. Preserve concurrent caller/tests/docs changes;
+   rerun `bash scripts/verify.sh` on each integrated result. Update task status
+   only from actual acceptance evidence. Dependents start from the new accepted
+   integration HEAD, not a sibling branch or an unintegrated completion message.
+7. Keep workers until their changes are integrated and reviewed. Cleanup is
+   deliberate: inspect `git status` in the worker and `git worktree list` first;
+   never force-remove a dirty worktree or delete a branch to reuse its task ID.
+
+The helper deliberately cannot bootstrap today's dirty tree. No worktree was
+created by this change; the next source-control step is a curated baseline, not
+an automatic commit of the existing checkout.
+
+Validate the helper separately with `python3 scripts/test-agent-worktree.py`.
+It uses disposable synthetic Git repositories to check isolation, dirty-baseline
+refusal, missing committed assets, invalid tasks, branch/destination collisions
+and rejection from worker checkouts. It requires Python 3 and Git and is separate
+from the Rust verification script.
+
+## Dispatch record for the orchestrator
+
+The integrator is the sole writer of this dashboard. Updated 2026-12-30.
+Implementation, verification and owner gate acceptance are distinct. CE-006 is
+complete within its recorded scope; native visual/lifecycle limitations remain.
+No readiness gate is owner accepted. Worker configuration approved in this session:
+`gpt-6.3-astra`, reasoning `low` (preferred light setting unavailable).
+
+Baseline preparation: required 32-test verification passed; see
+[EVIDENCE/orchestration-baseline.md](EVIDENCE/orchestration-baseline.md).
+Personal artwork/map edits remain outside the curated baseline. Integration will
+use a separate clean local checkout; the original checkout is preserved.
+
+| Task / record | State | Agent / worktree / branch / model / reasoning | Base SHA | Outstanding dependencies or decisions | Result / evidence / automated and native status | Next action |
+| --- | --- | --- | --- | --- | --- | --- |
+| [CE-001](TASKS/CE-001-baseline-and-document-map.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/baseline.md); baseline 32 tests pass; native scope as recorded | Retain evidence; G1 review pending |
+| [CE-002](TASKS/CE-002-g1-behavior-decisions.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-002-review.md); baseline 32 tests pass; native scope as recorded | Retain evidence; G1 review pending |
+| [CE-003](TASKS/CE-003-reference-assets.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-003-reference-assets.md); baseline 32 tests pass; native scope as recorded | Retain evidence; G1 review pending |
+| [CE-004](TASKS/CE-004-validated-obj-parser.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-004-obj-errors.md); baseline 32 tests pass; native scope as recorded | Retain evidence; G1 review pending |
+| [CE-005](TASKS/CE-005-validated-textures.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-005-texture-validation.md); baseline 32 tests pass; native scope as recorded | Retain evidence; G1 review pending |
+| [CE-006](TASKS/CE-006-atomic-reference-startup.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-006-startup.md); baseline 32 tests pass; native visual/lifecycle unverified | Retain evidence; G1 review pending |
+| [CE-007](TASKS/CE-007-render-buffer-contracts.md) | ready | Unassigned / — / — / — / — | Historical dirty baseline | — | Not implemented / not verified | Dispatch after baseline commit |
+| [CE-008](TASKS/CE-008-shared-projection-config.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-007 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-009](TASKS/CE-009-explicit-placement-and-math.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-007, CE-008 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-010](TASKS/CE-010-viewport-edge-coverage.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-007, CE-008 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-011](TASKS/CE-011-far-plane-policy.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-002, CE-008 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-012](TASKS/CE-012-perspective-depth-regressions.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-009, CE-010, CE-011 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-013](TASKS/CE-013-deterministic-demo-update.md) | ready | Unassigned / — / — / — / — | Historical dirty baseline | — | Not implemented / not verified | Dispatch after baseline commit |
+| [CE-014](TASKS/CE-014-focus-and-input-reset.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-002, CE-013 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-015](TASKS/CE-015-pointer-capture-lifecycle.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-002, CE-014 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-016](TASKS/CE-016-surface-resize-and-suspension.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-007, CE-013, CE-015 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-017](TASKS/CE-017-display-errors-and-exit.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-006, CE-015, CE-016 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-018](TASKS/CE-018-performance-protocol.md) | ready | Unassigned / — / — / — / — | Historical dirty baseline | Q5 owner agreement | Not implemented / not verified | Dispatch after baseline commit |
+| [CE-019](TASKS/CE-019-frame-timing-capture.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-013, CE-017, CE-018 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-020](TASKS/CE-020-repeatable-camera-route.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-009, CE-018, CE-019 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-021](TASKS/CE-021-release-baseline-evidence.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-006, CE-012, CE-017, CE-018, CE-019, CE-020 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-022](TASKS/CE-022-g1-readiness-review.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-006, CE-007, CE-008, CE-009, CE-010, CE-011, CE-012, CE-013, CE-014, CE-015, CE-016, CE-017, CE-021 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-023](TASKS/CE-023-world-contract-decisions.md) | ready | Unassigned / — / — / — / — | Historical dirty baseline | Q6/Q7 owner agreement | Not implemented / not verified | Dispatch after baseline commit |
+| [CE-024](TASKS/CE-024-editor-integration-specification.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-023 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-025](TASKS/CE-025-prototype-reuse-assessment.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-023, CE-024 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-026](TASKS/CE-026-stable-material-batches.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-022, CE-023, CE-025 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-027](TASKS/CE-027-validated-level-value.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-022, CE-023, CE-026 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-028](TASKS/CE-028-world-render-conversion.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-009, CE-026, CE-027 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-029](TASKS/CE-029-coherent-world-replacement.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-013, CE-014, CE-027, CE-028 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-030](TASKS/CE-030-g2-readiness-review.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-022, CE-023, CE-024, CE-025, CE-026, CE-027, CE-028, CE-029 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-031](TASKS/CE-031-walking-behavior-decisions.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-023, CE-024 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-032](TASKS/CE-032-bounded-simulation-clock.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-030, CE-031 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-033](TASKS/CE-033-player-state-and-intent.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-030, CE-031, CE-032 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-034](TASKS/CE-034-world-contact-queries.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-027, CE-029, CE-030, CE-031 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-035](TASKS/CE-035-bounded-wall-contacts.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-032, CE-033, CE-034 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-036](TASKS/CE-036-gravity-and-floor-support.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-035 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-037](TASKS/CE-037-fall-recovery.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-029, CE-031, CE-036 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-038](TASKS/CE-038-walking-preview-host.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-024, CE-030, CE-033, CE-035, CE-036, CE-037 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-039](TASKS/CE-039-g3-playable-readiness-review.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-030, CE-031, CE-032, CE-033, CE-034, CE-035, CE-036, CE-037, CE-038 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |

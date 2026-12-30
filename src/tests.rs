@@ -1,0 +1,1037 @@
+use crate::camera::Camera;
+use crate::geometry::{Mesh, Triangle};
+use crate::input::InputState;
+use crate::math::mat4::{
+    identity, make_projection, matrix_point_at, matrix_quick_inverse, translation,
+};
+use crate::math::vec2::Vec2;
+use crate::math::vec3::Vec3;
+use crate::renderer::{fill_triangle, render_screen, reset_screen, triangle_clip_against_plane};
+use winit::event::DeviceEvent;
+
+fn close(actual: f32, expected: f32) {
+    assert!((actual - expected).abs() < 1e-5, "{actual} != {expected}");
+}
+
+fn same_position(actual: Vec3, expected: Vec3) {
+    close(actual.x, expected.x);
+    close(actual.y, expected.y);
+    close(actual.z, expected.z);
+    close(actual.w, expected.w);
+}
+
+#[test]
+fn normalization_handles_zero_and_preserves_homogeneous_coordinate() {
+    same_position(Vec3::default().normalize(), Vec3::default());
+    let vector = Vec3 {
+        x: 3.0,
+        y: 4.0,
+        z: 0.0,
+        w: 0.0,
+    }
+    .normalize();
+    same_position(
+        vector,
+        Vec3 {
+            x: 0.6,
+            y: 0.8,
+            z: 0.0,
+            w: 0.0,
+        },
+    );
+    close(vector.length(), 1.0);
+}
+
+#[test]
+fn cross_product_matches_camera_coordinate_orientation() {
+    same_position(
+        Vec3::new(0.0, 1.0, 0.0).cross(Vec3::new(0.0, 0.0, 1.0)),
+        Vec3::new(1.0, 0.0, 0.0),
+    );
+}
+
+#[test]
+fn identity_and_translation_transform_points_but_not_directions() {
+    let point = Vec3::new(2.0, 3.0, 4.0);
+    same_position(point.matrix_multiply_vector(&identity()), point);
+    same_position(
+        point.matrix_multiply_vector(&translation(5.0, -2.0, 1.0)),
+        Vec3::new(7.0, 1.0, 5.0),
+    );
+    let direction = Vec3 { w: 0.0, ..point };
+    same_position(
+        direction.matrix_multiply_vector(&translation(5.0, -2.0, 1.0)),
+        direction,
+    );
+}
+
+#[test]
+fn camera_transform_inverse_round_trips_a_point() {
+    let pos = Vec3::new(2.0, 3.0, -4.0);
+    let target = Vec3::new(3.0, 3.5, -1.0);
+    let point = Vec3::new(-1.0, 2.0, 5.0);
+    let world = matrix_point_at(pos, target, Vec3::new(0.0, 1.0, 0.0));
+    let transformed = point.matrix_multiply_vector(&world);
+    same_position(
+        transformed.matrix_multiply_vector(&matrix_quick_inverse(world)),
+        point,
+    );
+}
+
+#[test]
+fn camera_basis_is_horizontal_and_pitch_is_clamped() {
+    let mut camera = Camera::new(Vec3::default());
+    same_position(
+        camera.forward(),
+        Vec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+            w: 0.0,
+        },
+    );
+    same_position(
+        camera.right(),
+        Vec3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+            w: 0.0,
+        },
+    );
+    camera.rotate(0.7, 100.0);
+    close(camera.pitch, 1.5);
+    close(camera.forward().y, 0.0);
+    close(camera.forward().length(), 1.0);
+    close(camera.forward().dot(camera.right()), 0.0);
+    camera.rotate(0.0, -100.0);
+    close(camera.pitch, -1.5);
+}
+
+#[test]
+fn mouse_motion_accumulates_and_is_consumed_once() {
+    let mut input = InputState::new();
+    input.handle_device_event(&DeviceEvent::MouseMotion { delta: (3.0, -2.0) });
+    input.handle_device_event(&DeviceEvent::MouseMotion { delta: (-1.0, 5.0) });
+    assert_eq!(input.take_mouse_delta(), (2.0, 3.0));
+    assert_eq!(input.take_mouse_delta(), (0.0, 0.0));
+}
+
+fn clip(triangle: &Triangle) -> Vec<Triangle> {
+    let mut first = Triangle::default();
+    let mut second = Triangle::default();
+    let count = triangle_clip_against_plane(
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 1.0),
+        triangle,
+        &mut first,
+        &mut second,
+    );
+    [first, second].into_iter().take(count).collect()
+}
+
+#[test]
+fn clipping_handles_all_classifications_and_plane_boundary() {
+    for (depths, expected_count) in [
+        ([-1.0, -1.0, -1.0], 0),
+        ([1.0, 1.0, 1.0], 1),
+        ([1.0, -1.0, -1.0], 1),
+        ([1.0, 1.0, -1.0], 2),
+        ([0.0, 1.0, 1.0], 1),
+    ] {
+        let triangle = Triangle {
+            p: [
+                Vec3::new(0.0, 0.0, depths[0]),
+                Vec3::new(2.0, 0.0, depths[1]),
+                Vec3::new(0.0, 2.0, depths[2]),
+            ],
+            c: 0.7,
+            avg_z: 12.0,
+            ..Triangle::default()
+        };
+        let output = clip(&triangle);
+        assert_eq!(output.len(), expected_count);
+        for clipped in output {
+            assert!(clipped.p.iter().all(|p| p.z >= 0.0));
+            close(clipped.c, 0.7);
+            close(clipped.avg_z, 12.0);
+        }
+    }
+}
+
+#[test]
+fn clipping_interpolates_uv_and_reciprocal_w_at_intersections() {
+    let triangle = Triangle {
+        p: [
+            Vec3::new(0.0, 0.0, 1.0),
+            Vec3::new(2.0, 0.0, -1.0),
+            Vec3::new(0.0, 2.0, -1.0),
+        ],
+        uv: [
+            Vec2 {
+                u: 0.0,
+                v: 0.0,
+                w: 1.0,
+            },
+            Vec2 {
+                u: 1.0,
+                v: 0.0,
+                w: 3.0,
+            },
+            Vec2 {
+                u: 0.0,
+                v: 1.0,
+                w: 5.0,
+            },
+        ],
+        ..Triangle::default()
+    };
+    let output = clip(&triangle);
+    assert_eq!(output.len(), 1);
+    close(output[0].uv[1].u, 0.5);
+    close(output[0].uv[1].v, 0.0);
+    close(output[0].uv[1].w, 2.0);
+    close(output[0].uv[2].u, 0.0);
+    close(output[0].uv[2].v, 0.5);
+    close(output[0].uv[2].w, 3.0);
+    same_position(output[0].p[1], Vec3::new(1.0, 0.0, 0.0));
+    same_position(output[0].p[2], Vec3::new(0.0, 1.0, 0.0));
+}
+
+#[test]
+fn obj_loader_maps_one_based_vertex_and_uv_indices() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/triangle.obj");
+    let mesh = crate::loader::load_obj(path).unwrap();
+    assert_eq!(mesh.tris.len(), 1);
+    same_position(mesh.tris[0].p[1], Vec3::new(2.0, 0.0, 0.0));
+    same_position(mesh.tris[0].p[2], Vec3::new(0.0, 2.0, 0.0));
+    close(mesh.tris[0].uv[1].u, 1.0);
+    close(mesh.tris[0].uv[2].v, 1.0);
+    close(mesh.tris[0].uv[2].w, 1.0);
+}
+
+#[test]
+fn clearing_frame_sets_opaque_black() {
+    let mut frame = [123; 16];
+    reset_screen(&mut frame);
+    assert!(frame.chunks_exact(4).all(|p| p == [0, 0, 0, 255]));
+}
+
+fn screen_triangle(z: f32) -> Triangle {
+    Triangle {
+        p: [
+            Vec3::new(0.0, 0.0, z),
+            Vec3::new(4.0, 0.0, z),
+            Vec3::new(0.0, 4.0, z),
+        ],
+        c: 1.0,
+        ..Triangle::default()
+    }
+}
+
+#[test]
+fn nearer_textured_triangle_wins_in_either_draw_order() {
+    for near_first in [false, true] {
+        let mut frame = [0; 64];
+        reset_screen(&mut frame);
+        let mut depth = [f32::INFINITY; 16];
+        let near = screen_triangle(0.2);
+        let far = screen_triangle(0.8);
+        let red = vec![255, 0, 0, 255];
+        let blue = vec![0, 0, 255, 255];
+        let draws = if near_first {
+            [(&near, &red), (&far, &blue)]
+        } else {
+            [(&far, &blue), (&near, &red)]
+        };
+        for (tri, texture) in draws {
+            fill_triangle(&mut frame, &mut depth, tri, 4, 4, texture, 1, 1);
+        }
+        assert_eq!(&frame[0..4], &[255, 0, 0, 255]);
+        close(depth[0], 0.2);
+        assert_eq!(&frame[60..64], &[0, 0, 0, 255]);
+        assert!(depth[15].is_infinite());
+    }
+}
+
+#[test]
+fn degenerate_triangle_leaves_frame_and_depth_untouched() {
+    let mut frame = [17; 64];
+    let mut depth = [f32::INFINITY; 16];
+    fill_triangle(
+        &mut frame,
+        &mut depth,
+        &Triangle::default(),
+        4,
+        4,
+        &vec![255; 4],
+        1,
+        1,
+    );
+    assert_eq!(frame, [17; 64]);
+    assert!(depth.iter().all(|d| d.is_infinite()));
+}
+
+#[test]
+fn full_pipeline_draws_visible_geometry_and_resets_next_frame() {
+    let triangle = Triangle {
+        p: [
+            Vec3::new(-4.0, -4.0, 0.0),
+            Vec3::new(0.0, 4.0, 0.0),
+            Vec3::new(4.0, -4.0, 0.0),
+        ],
+        ..Triangle::default()
+    };
+    let mut mesh = Mesh {
+        tris: vec![triangle],
+    };
+    let mut frame = vec![99; 16 * 16 * 4];
+    let mut depth = vec![0.0; 16 * 16];
+    let projection = make_projection(90.0, 1.0, 0.1, 1000.0);
+    let texture = vec![100, 150, 200, 255];
+    for visible in [true, false] {
+        if !visible {
+            mesh.tris.clear();
+        }
+        render_screen(
+            &mut frame,
+            &mut depth,
+            &mesh,
+            Vec3::default(),
+            Vec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+                w: 0.0,
+            },
+            &projection,
+            0.0,
+            16,
+            16,
+            &texture,
+            1,
+            1,
+        );
+        if visible {
+            assert!(frame.chunks_exact(4).any(|p| p == [100, 150, 200, 255]));
+            assert!(depth.iter().any(|d| d.is_finite()));
+        } else {
+            assert!(frame.chunks_exact(4).all(|p| p == [0, 0, 0, 255]));
+            assert!(depth.iter().all(|d| *d == f32::INFINITY));
+        }
+    }
+}
+
+const REFERENCE_FILES: [&str; 5] = [
+    "scene.obj",
+    "orientation.png",
+    "README.md",
+    "LICENSE",
+    "SHA256SUMS",
+];
+
+fn reference_path(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("assets/reference")
+        .join(name)
+}
+
+#[test]
+fn reference_assets_fit_the_textured_triangle_subset() {
+    let obj = std::fs::read_to_string(reference_path("scene.obj")).unwrap();
+    assert!(obj.len() < 4096);
+    let (mut positions, mut uvs, mut faces) = (0, 0, 0);
+    for line in obj.lines() {
+        let fields: Vec<_> = line.split_whitespace().collect();
+        match fields[0] {
+            "#" | "o" => {}
+            "v" | "vt" => {
+                assert_eq!(fields.len(), if fields[0] == "v" { 4 } else { 3 });
+                assert!(
+                    fields[1..]
+                        .iter()
+                        .all(|s| s.parse::<f32>().unwrap().is_finite())
+                );
+                if fields[0] == "v" {
+                    positions += 1;
+                } else {
+                    uvs += 1;
+                }
+            }
+            "f" => {
+                assert_eq!(fields.len(), 4);
+                for field in &fields[1..] {
+                    let indices: Vec<usize> =
+                        field.split('/').map(|s| s.parse().unwrap()).collect();
+                    assert_eq!(indices.len(), 2);
+                    assert!((1..=positions).contains(&indices[0]));
+                    assert!((1..=uvs).contains(&indices[1]));
+                }
+                faces += 1;
+            }
+            unexpected => panic!("unsupported reference record: {unexpected}"),
+        }
+    }
+    assert_eq!((positions, uvs, faces), (32, 4, 16));
+    let mesh = crate::loader::load_obj(reference_path("scene.obj")).unwrap();
+    assert_eq!(mesh.tris.len(), faces);
+    for tri in &mesh.tris {
+        assert!((tri.p[1] - tri.p[0]).cross(tri.p[2] - tri.p[0]).length() > 0.0);
+        for p in tri.p {
+            assert!((-6.0..=6.0).contains(&p.x));
+            assert!((0.0..=5.0).contains(&p.y));
+            assert!((3.0..=14.0).contains(&p.z));
+        }
+        for uv in tri.uv {
+            assert!((0.0..=1.0).contains(&uv.u));
+            assert!((0.0..=1.0).contains(&uv.v));
+            close(uv.w, 1.0);
+        }
+    }
+    assert!(
+        std::fs::metadata(reference_path("orientation.png"))
+            .unwrap()
+            .len()
+            < 1024
+    );
+    let texture = image::open(reference_path("orientation.png"))
+        .unwrap()
+        .to_rgba8();
+    assert_eq!(texture.dimensions(), (32, 32));
+    assert_eq!(texture.as_raw().len(), 4096);
+    assert!(texture.pixels().all(|p| p[3] == 255));
+    for (x, y, expected) in [
+        (0, 0, [220, 50, 50, 255]),
+        (31, 0, [50, 200, 80, 255]),
+        (0, 31, [50, 90, 220, 255]),
+        (31, 31, [240, 200, 40, 255]),
+        (3, 3, [255; 4]),
+        (10, 11, [255; 4]),
+        (10, 3, [220, 50, 50, 255]),
+    ] {
+        assert_eq!(texture.get_pixel(x, y).0, expected);
+    }
+}
+
+#[test]
+fn reference_pose_shows_orientation_and_foreground_occlusion() {
+    let mesh = crate::loader::load_obj(reference_path("scene.obj")).unwrap();
+    let texture = image::open(reference_path("orientation.png"))
+        .unwrap()
+        .to_rgba8();
+    let mut frame = vec![0; 800 * 600 * 4];
+    reset_screen(&mut frame);
+    let mut depth = vec![f32::INFINITY; 800 * 600];
+    let projection = make_projection(90.0, 600.0 / 800.0, 0.1, 1000.0);
+    crate::renderer::renderer::render_mesh(
+        &mut frame,
+        &mut depth,
+        &mesh,
+        Vec3::new(0.0, 1.7, 0.0),
+        Vec3::new(0.0, 0.0, 1.0),
+        &projection,
+        &identity(),
+        800,
+        600,
+        texture.as_raw(),
+        32,
+        32,
+    );
+    for (x, y, expected) in [
+        (300, 230, [220, 50, 50, 255]),
+        (500, 230, [50, 200, 80, 255]),
+        (300, 320, [50, 90, 220, 255]),
+        (500, 320, [240, 200, 40, 255]),
+        (0, 0, [0, 0, 0, 255]),
+    ] {
+        let offset = (y * 800 + x) * 4;
+        assert_eq!(&frame[offset..offset + 4], &expected);
+    }
+    for (x, y, z) in [(400, 340, 6.0), (400, 280, 14.0)] {
+        let projected = Vec3::new(0.0, 0.0, z).matrix_multiply_vector(&projection);
+        close(depth[y * 800 + x], projected.z / projected.w);
+    }
+}
+
+struct ReferenceTemp(std::path::PathBuf);
+
+impl ReferenceTemp {
+    fn new() -> Self {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        loop {
+            let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let path =
+                std::env::temp_dir().join(format!("bella-ce003-{}-{id}", std::process::id()));
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Self(path),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("temporary destination: {e}"),
+            }
+        }
+    }
+}
+
+impl Drop for ReferenceTemp {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+#[test]
+fn reference_setup_from_isolated_snapshot_preserves_occupied_destinations() {
+    let temp = ReferenceTemp::new();
+    let snapshot = temp.0.join("snapshot");
+    std::fs::create_dir_all(snapshot.join("assets/reference")).unwrap();
+    std::fs::create_dir(snapshot.join("scripts")).unwrap();
+    for name in REFERENCE_FILES {
+        std::fs::copy(
+            reference_path(name),
+            snapshot.join("assets/reference").join(name),
+        )
+        .unwrap();
+    }
+    let script = snapshot.join("scripts/setup-reference-assets.sh");
+    std::fs::copy(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/setup-reference-assets.sh"),
+        &script,
+    )
+    .unwrap();
+    let export = |destination: &std::path::Path| {
+        std::process::Command::new("bash")
+            .arg(&script)
+            .arg(destination)
+            .current_dir(&temp.0)
+            .output()
+            .unwrap()
+    };
+    for folder in ["absent", "empty", "unrelated"] {
+        let destination = temp.0.join(folder);
+        if folder != "absent" {
+            std::fs::create_dir(&destination).unwrap();
+        }
+        if folder == "unrelated" {
+            std::fs::write(destination.join("private-art.obj"), b"unrelated artwork").unwrap();
+        }
+        let output = export(&destination);
+        assert!(output.status.success(), "{output:?}");
+        for name in REFERENCE_FILES {
+            assert_eq!(
+                std::fs::read(destination.join(name)).unwrap(),
+                std::fs::read(reference_path(name)).unwrap()
+            );
+        }
+        if folder == "unrelated" {
+            assert_eq!(
+                std::fs::read(destination.join("private-art.obj")).unwrap(),
+                b"unrelated artwork"
+            );
+        }
+        assert!(!export(&destination).status.success());
+    }
+    for name in REFERENCE_FILES {
+        let destination = temp.0.join(format!("conflict-{name}"));
+        std::fs::create_dir(&destination).unwrap();
+        std::fs::write(destination.join(name), b"existing artwork").unwrap();
+        let output = export(&destination);
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("Refusing to overwrite"));
+        assert_eq!(
+            std::fs::read(destination.join(name)).unwrap(),
+            b"existing artwork"
+        );
+        assert_eq!(std::fs::read_dir(&destination).unwrap().count(), 1);
+    }
+    #[cfg(unix)]
+    {
+        let destination = temp.0.join("symlink");
+        std::fs::create_dir(&destination).unwrap();
+        std::os::unix::fs::symlink(temp.0.join("missing"), destination.join("scene.obj")).unwrap();
+        assert!(!export(&destination).status.success());
+        assert!(destination.join("scene.obj").is_symlink());
+        assert!(!temp.0.join("missing").exists());
+    }
+    // A damaged source must fail before even creating the export directory.
+    std::fs::write(snapshot.join("assets/reference/scene.obj"), b"corrupt").unwrap();
+    let destination = temp.0.join("corrupt-source");
+    assert!(!export(&destination).status.success());
+    assert!(!destination.exists());
+}
+
+const OBJ_ATTRIBUTES: &str = "v 0 0 0\nv 2 0 0\nv 0 2 0\nvt 0 0\nvt 1 0\nvt 0 1\n";
+
+fn obj_error(text: &str) -> crate::loader::obj::ObjError {
+    match crate::loader::obj::parse_obj(text.as_bytes(), "fixture.obj") {
+        Ok(_) => panic!("unexpected successful OBJ: {text}"),
+        Err(error) => error,
+    }
+}
+
+#[test]
+fn obj_parser_preserves_mapping_comments_and_ignored_metadata() {
+    let text = format!(
+        "# comment\n\nmtllib ignored.mtl\no mesh\ng group\ns off\nusemtl ignored\nvn ignored\n{}f 3/2/999 1/3/1 2/1/2 # fourth entry is a comment\n",
+        OBJ_ATTRIBUTES.replace('\n', " # attribute comment\r\n")
+    );
+    let mesh = crate::loader::obj::parse_obj(text.as_bytes(), "memory.obj").unwrap();
+    assert_eq!(mesh.tris.len(), 1);
+    let triangle = &mesh.tris[0];
+    for (corner, position, uv) in [
+        (0, Vec3::new(0.0, 2.0, 0.0), (1.0, 0.0)),
+        (1, Vec3::new(0.0, 0.0, 0.0), (0.0, 1.0)),
+        (2, Vec3::new(2.0, 0.0, 0.0), (0.0, 0.0)),
+    ] {
+        same_position(triangle.p[corner], position);
+        close(triangle.p[corner].w, 1.0);
+        close(triangle.uv[corner].u, uv.0);
+        close(triangle.uv[corner].v, uv.1);
+        close(triangle.uv[corner].w, 1.0);
+    }
+}
+
+#[test]
+fn obj_parser_rejects_every_unsupported_face_and_index_class() {
+    for (face, message) in [
+        ("f", "exactly three"),
+        ("f 1/1 2/2", "exactly three"),
+        ("f 1/1 2/2 3/3 1/1", "polygons"),
+        ("f 1 2/2 3/3", "requires v/vt"),
+        ("f 1//1 2/2 3/3", "requires v/vt"),
+        ("f /1 2/2 3/3", "requires v/vt"),
+        ("f 1/ 2/2 3/3", "requires v/vt"),
+        ("f 1/1/ 2/2 3/3", "requires v/vt"),
+        ("f 1/1/1/1 2/2 3/3", "requires v/vt"),
+        ("f 0/1 2/2 3/3", "position index"),
+        ("f -1/1 2/2 3/3", "position index"),
+        ("f 4/1 2/2 3/3", "position index"),
+        ("f x/1 2/2 3/3", "position index"),
+        ("f 1.0/1 2/2 3/3", "position index"),
+        ("f 999999999999999999999999/1 2/2 3/3", "position index"),
+        ("f 1/0 2/2 3/3", "UV index"),
+        ("f 1/-1 2/2 3/3", "UV index"),
+        ("f 1/4 2/2 3/3", "UV index"),
+        ("f 1/x 2/2 3/3", "UV index"),
+        ("f 1/999999999999999999999999 2/2 3/3", "UV index"),
+        ("f 1/1/0 2/2 3/3", "normal index"),
+        ("f 1/1/-1 2/2 3/3", "normal index"),
+        ("f 1/1/x 2/2 3/3", "normal index"),
+        ("f 1/1/999999999999999999999999 2/2 3/3", "normal index"),
+        ("f 1/1 2/2 3/0", "UV index"),
+    ] {
+        let error = obj_error(&format!("{OBJ_ATTRIBUTES}{face}\n"));
+        assert!(matches!(
+            error.kind,
+            crate::loader::obj::ObjErrorKind::InvalidRecord(_)
+        ));
+        assert_eq!(error.line, Some(7), "{face}");
+        assert_eq!(error.path, std::path::Path::new("fixture.obj"));
+        let diagnostic = error.to_string();
+        assert!(diagnostic.contains("fixture.obj:7"), "{diagnostic}");
+        assert!(diagnostic.contains(message), "{diagnostic}");
+    }
+    for text in [
+        "f 1/1 2/2 3/3\n",
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1/1 2/2 3/3\n",
+    ] {
+        assert!(matches!(
+            obj_error(text).kind,
+            crate::loader::obj::ObjErrorKind::InvalidRecord(_)
+        ));
+    }
+}
+
+#[test]
+fn obj_parser_rejects_malformed_and_nonfinite_attributes_even_after_valid_faces() {
+    for record in [
+        "v",
+        "v 0 0",
+        "v 0 0 0 1",
+        "vt",
+        "vt 0",
+        "vt 0 0 1",
+        "v x 0 0",
+        "v 0 x 0",
+        "v 0 0 x",
+        "vt x 0",
+        "vt 0 x",
+        "v NaN 0 0",
+        "v 0 inf 0",
+        "v 0 0 -inf",
+        "vt NaN 0",
+        "vt 0 inf",
+        "v 1e999 0 0",
+        "vt 0 -1e999",
+    ] {
+        let error = obj_error(&format!("{OBJ_ATTRIBUTES}f 1/1 2/2 3/3\n{record}\n"));
+        assert_eq!(error.line, Some(8), "{record}");
+        assert!(matches!(
+            error.kind,
+            crate::loader::obj::ObjErrorKind::InvalidRecord(_)
+        ));
+    }
+    let error = obj_error(&format!("{OBJ_ATTRIBUTES}f 1/1 2/2 3/3\nf 1/1 2/2 9/3\n"));
+    assert_eq!(error.line, Some(8));
+    assert!(error.to_string().contains("position index '9'"));
+}
+
+#[test]
+fn obj_parser_rejects_empty_geometry() {
+    for text in ["", " \n# comment\n", "o ignored\n", OBJ_ATTRIBUTES] {
+        let error = obj_error(text);
+        assert!(matches!(
+            error.kind,
+            crate::loader::obj::ObjErrorKind::EmptyGeometry
+        ));
+        assert_eq!(error.line, None);
+        assert!(error.to_string().contains("no triangular textured faces"));
+    }
+}
+
+#[test]
+fn obj_loader_reports_missing_files_and_injected_read_failures() {
+    use crate::loader::obj::{ObjErrorKind, load_obj, parse_obj};
+    use std::io::{self, Read};
+    let temp = ReferenceTemp::new();
+    let path = temp.0.join("missing.obj");
+    let error = load_obj(&path).err().unwrap();
+    assert_eq!(error.path, path);
+    assert_eq!(error.line, None);
+    match &error.kind {
+        ObjErrorKind::Io { operation, source } => {
+            assert_eq!(*operation, "open");
+            assert_eq!(source.kind(), io::ErrorKind::NotFound);
+        }
+        other => panic!("unexpected error: {other:?}"),
+    }
+    assert!(std::error::Error::source(&error).is_some());
+
+    struct Unreadable;
+    impl Read for Unreadable {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::new(io::ErrorKind::PermissionDenied, "injected"))
+        }
+    }
+    // Fail immediately and after a complete valid face: neither may succeed.
+    for prefix in [String::new(), format!("{OBJ_ATTRIBUTES}f 1/1 2/2 3/3\n")] {
+        let line = prefix.lines().count() + 1;
+        let reader = io::BufReader::new(io::Cursor::new(prefix).chain(Unreadable));
+        let error = parse_obj(reader, "unreadable.obj").err().unwrap();
+        assert_eq!(error.line, Some(line));
+        assert_eq!(error.path, std::path::Path::new("unreadable.obj"));
+        match &error.kind {
+            ObjErrorKind::Io { operation, source } => {
+                assert_eq!(*operation, "read");
+                assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+            }
+            other => panic!("unexpected error: {other:?}"),
+        }
+        assert!(error.to_string().contains("injected"));
+        assert!(std::error::Error::source(&error).is_some());
+    }
+    let error = parse_obj(&b"v \xff\n"[..], "encoding.obj").err().unwrap();
+    assert!(matches!(error.kind, ObjErrorKind::Io { .. }));
+    assert_eq!(error.line, Some(1));
+}
+
+#[test]
+fn obj_parser_enforces_byte_limit_without_partial_success() {
+    use crate::loader::obj::{MAX_OBJ_BYTES, ObjErrorKind, parse_obj};
+    let mut text = format!("{OBJ_ATTRIBUTES}f 1/1 2/2 3/3\n#");
+    text.extend(std::iter::repeat_n('x', MAX_OBJ_BYTES - text.len()));
+    assert_eq!(text.len(), MAX_OBJ_BYTES);
+    assert_eq!(
+        parse_obj(text.as_bytes(), "limit.obj").unwrap().tris.len(),
+        1
+    );
+    text.push('x');
+    let error = parse_obj(text.as_bytes(), "limit.obj").err().unwrap();
+    assert!(matches!(error.kind, ObjErrorKind::InputTooLarge));
+    assert_eq!(error.line, Some(8));
+}
+
+#[test]
+fn texture_decodes_exact_reference_rgba_and_preserves_source_bytes() {
+    use crate::loader::texture::{decode_texture, load_texture};
+    let path = reference_path("orientation.png");
+    let before = std::fs::read(&path).unwrap();
+    let expected = image::load_from_memory(&before).unwrap().into_rgba8();
+    let texture = load_texture(&path).unwrap();
+    assert_eq!(texture.dimensions(), (32, 32));
+    assert_eq!(texture.pixels(), expected.as_raw());
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    // Guess from bytes, including an unknown or misleading extension.
+    for name in ["memory.texture", "misleading.jpg"] {
+        let memory = decode_texture(before.as_slice(), name).unwrap();
+        assert_eq!(memory.dimensions(), texture.dimensions());
+        assert_eq!(memory.pixels(), texture.pixels());
+    }
+}
+
+#[test]
+fn texture_converts_rgb_and_retains_rgba_alpha_without_downsampling() {
+    use crate::loader::texture::decode_texture;
+    use image::ImageEncoder;
+    for (color, source, expected) in [
+        (
+            image::ExtendedColorType::Rgb8,
+            vec![12, 34, 56, 78, 90, 123],
+            vec![12, 34, 56, 255, 78, 90, 123, 255],
+        ),
+        (
+            image::ExtendedColorType::Rgba8,
+            vec![12, 34, 56, 0, 78, 90, 123, 42],
+            vec![12, 34, 56, 0, 78, 90, 123, 42],
+        ),
+    ] {
+        let mut bytes = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut bytes)
+            .write_image(&source, 2, 1, color)
+            .unwrap();
+        let texture = decode_texture(bytes.as_slice(), "tiny.png").unwrap();
+        assert_eq!(texture.dimensions(), (2, 1));
+        assert_eq!(texture.pixels(), &expected);
+    }
+    // Exceed the experimental 256px edge, but keep this regression tiny.
+    let source: Vec<u8> = (0..257).flat_map(|x| [x as u8, 23, 45, 67]).collect();
+    let mut bytes = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut bytes)
+        .write_image(&source, 257, 1, image::ExtendedColorType::Rgba8)
+        .unwrap();
+    let texture = decode_texture(bytes.as_slice(), "wide.png").unwrap();
+    assert_eq!(texture.dimensions(), (257, 1));
+    assert_eq!(texture.pixels(), &source);
+}
+
+#[test]
+fn texture_validates_dimensions_and_storage_independently_of_decode() {
+    use crate::loader::texture::{Texture, TextureErrorKind, checked_rgba_len};
+    for (width, height) in [(0, 1), (1, 0), (0, 0)] {
+        let error = Texture::from_rgba8("synthetic", width, height, vec![]).unwrap_err();
+        assert!(matches!(error.kind, TextureErrorKind::ZeroDimension));
+        assert!(error.to_string().contains("re-export a nonempty image"));
+    }
+    for len in [0, 3, 5, 8] {
+        let error = Texture::from_rgba8("synthetic", 1, 1, vec![0; len]).unwrap_err();
+        assert!(matches!(
+            error.kind,
+            TextureErrorKind::InvalidStorage { expected: 4, actual } if actual == len
+        ));
+        assert!(error.to_string().contains("width * height * 4"));
+    }
+    let pixels = vec![1, 2, 3, 4];
+    let texture = Texture::from_rgba8("one pixel", 1, 1, pixels.clone()).unwrap();
+    assert_eq!(texture.dimensions(), (1, 1));
+    assert_eq!(texture.pixels(), &pixels);
+    let error = checked_rgba_len("overflow", u32::MAX, u32::MAX).unwrap_err();
+    assert!(matches!(error.kind, TextureErrorKind::SizeOverflow));
+    assert!(error.to_string().contains("use a smaller image"));
+}
+
+#[test]
+fn texture_rejects_oversized_dimensions_before_pixel_allocation() {
+    use crate::loader::texture::{
+        MAX_TEXTURE_DIMENSION, MAX_TEXTURE_RGBA_BYTES, Texture, TextureErrorKind, checked_rgba_len,
+        decode_texture,
+    };
+    assert_eq!(
+        checked_rgba_len("limit", MAX_TEXTURE_DIMENSION, MAX_TEXTURE_DIMENSION).unwrap(),
+        MAX_TEXTURE_RGBA_BYTES
+    );
+    for (width, height) in [(4097, 1), (1, 4097), (u32::MAX, 1)] {
+        let error = Texture::from_rgba8("too-large", width, height, vec![]).unwrap_err();
+        assert!(matches!(error.kind, TextureErrorKind::TooLarge { .. }));
+    }
+    // Tiny PPM headers advertise huge images, with no pixel payload at all.
+    // A Limits error proves rejection precedes reading/allocating pixel output.
+    for header in ["P6\n4097 1\n255\n", "P6\n1 4097\n255\n"] {
+        let error = decode_texture(header.as_bytes(), "huge.ppm").unwrap_err();
+        assert!(matches!(
+            error.kind,
+            TextureErrorKind::Decode(image::ImageError::Limits(_))
+        ));
+        assert!(error.to_string().contains("documented texture limits"));
+    }
+}
+
+#[test]
+fn texture_rejects_empty_corrupt_and_truncated_images_with_context() {
+    use crate::loader::texture::{TextureErrorKind, decode_texture};
+    let reference = std::fs::read(reference_path("orientation.png")).unwrap();
+    for bytes in [&b""[..], &b"corrupt image"[..], &reference[..40]] {
+        let error = decode_texture(bytes, "broken.png").unwrap_err();
+        assert_eq!(error.path, std::path::Path::new("broken.png"));
+        assert!(matches!(error.kind, TextureErrorKind::Decode(_)));
+        assert!(error.to_string().contains("texture broken.png: decode:"));
+        assert!(error.to_string().contains("re-export a valid image"));
+        assert!(std::error::Error::source(&error).is_some());
+    }
+    let error = decode_texture(&b"P6\n0 1\n255\n"[..], "zero.ppm").unwrap_err();
+    assert!(matches!(
+        error.kind,
+        TextureErrorKind::Decode(_) | TextureErrorKind::ZeroDimension
+    ));
+}
+
+#[test]
+fn texture_rejects_native_decode_storage_before_allocating_pixels() {
+    use crate::loader::texture::{TextureErrorKind, decode_texture};
+    // This tiny header describes 4096² RGB32F pixels (192 MiB), exceeding the
+    // 128 MiB native decode budget even though its RGBA8 output would fit.
+    let header = b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 4096 +X 4096\n";
+    let error = decode_texture(&header[..], "native-too-large.hdr").unwrap_err();
+    assert!(matches!(
+        error.kind,
+        TextureErrorKind::Decode(image::ImageError::Limits(_))
+    ));
+    assert!(error.to_string().contains("re-export a valid image"));
+}
+
+#[test]
+fn texture_reports_missing_files_and_injected_unreadable_resources() {
+    use crate::loader::texture::{TextureErrorKind, decode_texture, load_texture};
+    use std::io::{self, Read};
+    let temp = ReferenceTemp::new();
+    let path = temp.0.join("missing.png");
+    let error = load_texture(&path).unwrap_err();
+    assert_eq!(error.path, path);
+    assert!(matches!(
+        error.kind,
+        TextureErrorKind::Io { operation: "open", ref source }
+            if source.kind() == io::ErrorKind::NotFound
+    ));
+    assert!(error.to_string().contains("check the path and read access"));
+    assert!(std::error::Error::source(&error).is_some());
+
+    struct Unreadable;
+    impl Read for Unreadable {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::new(io::ErrorKind::PermissionDenied, "injected"))
+        }
+    }
+    let bytes = std::fs::read(reference_path("orientation.png")).unwrap();
+    for prefix in [vec![], bytes] {
+        let error = decode_texture(io::Cursor::new(prefix).chain(Unreadable), "unreadable.png")
+            .unwrap_err();
+        assert_eq!(error.path, std::path::Path::new("unreadable.png"));
+        assert!(matches!(
+            error.kind,
+            TextureErrorKind::Io { operation: "read", ref source }
+                if source.kind() == io::ErrorKind::PermissionDenied
+        ));
+        assert!(error.to_string().contains("injected"));
+        assert!(std::error::Error::source(&error).is_some());
+    }
+}
+
+#[test]
+fn texture_bounds_encoded_reads_and_accepts_exact_input_limit() {
+    use crate::loader::texture::{MAX_TEXTURE_INPUT_BYTES, TextureErrorKind, decode_texture};
+    use std::io::Read;
+    // Trailing data is accepted by the image decoder and counts toward the limit.
+    let mut bytes = std::fs::read(reference_path("orientation.png")).unwrap();
+    bytes.resize(MAX_TEXTURE_INPUT_BYTES, 0);
+    assert_eq!(
+        decode_texture(bytes.as_slice(), "limit.png")
+            .unwrap()
+            .dimensions(),
+        (32, 32)
+    );
+    // An unbounded reader must stop after limit+1, without decoding its prefix.
+    let consumed = std::cell::Cell::new(0);
+    struct Endless<'a>(&'a std::cell::Cell<usize>);
+    impl Read for Endless<'_> {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            buffer.fill(0);
+            self.0.set(self.0.get() + buffer.len());
+            Ok(buffer.len())
+        }
+    }
+    let error = decode_texture(Endless(&consumed), "endless.png").unwrap_err();
+    assert!(matches!(
+        error.kind,
+        TextureErrorKind::TooLarge {
+            stage: "encoded input bytes",
+            ..
+        }
+    ));
+    assert_eq!(consumed.get(), MAX_TEXTURE_INPUT_BYTES + 1);
+    assert!(error.to_string().contains("use a smaller image"));
+}
+
+#[test]
+fn startup_reference_from_temporary_bundle_renders_the_agreed_pose() {
+    let temp = ReferenceTemp::new();
+    let assets = temp.0.join("assets/reference");
+    std::fs::create_dir_all(&assets).unwrap();
+    for name in ["scene.obj", "orientation.png"] {
+        std::fs::copy(reference_path(name), assets.join(name)).unwrap();
+    }
+    let config = crate::app::DemoConfig::reference(&temp.0);
+    let mut app = crate::app::App::new(800, 600, &config).unwrap();
+    // Assets are owned, not lazily read while rendering.
+    std::fs::remove_dir_all(&assets).unwrap();
+    let mut frame = vec![123; 800 * 600 * 4];
+    app.render(&mut frame);
+    for (x, y, expected) in [
+        (300, 230, [220, 50, 50, 255]),
+        (500, 230, [50, 200, 80, 255]),
+        (300, 320, [50, 90, 220, 255]),
+        (500, 320, [240, 200, 40, 255]),
+        (0, 0, [0, 0, 0, 255]),
+    ] {
+        let offset = (y * 800 + x) * 4;
+        assert_eq!(&frame[offset..offset + 4], &expected);
+    }
+    // The block front covers this sample, rather than the wall behind it.
+    let offset = (340 * 800 + 400) * 4;
+    assert_eq!(&frame[offset..offset + 4], &[220, 50, 50, 255]);
+    let first = frame.clone();
+    app.render(&mut frame);
+    assert_eq!(frame, first);
+}
+
+#[test]
+fn startup_rejects_bad_resources_atomically_with_path_cause_and_remedy() {
+    use crate::app::{App, DemoConfig, StartupError};
+    use std::error::Error;
+
+    let temp = ReferenceTemp::new();
+    let mut config = DemoConfig::reference(&temp.0);
+    config.mesh_path = temp.0.join("scene.obj");
+    config.texture_path = temp.0.join("texture.png");
+    for case in ["missing OBJ", "invalid OBJ", "missing PNG", "corrupt PNG"] {
+        if case != "missing OBJ" {
+            std::fs::copy(reference_path("scene.obj"), &config.mesh_path).unwrap();
+        }
+        if case == "invalid OBJ" {
+            std::fs::write(&config.mesh_path, b"v invalid 0 0\n").unwrap();
+        }
+        if case == "corrupt PNG" {
+            std::fs::write(&config.texture_path, b"not a PNG").unwrap();
+        }
+        let error = match App::new(800, 600, &config) {
+            Ok(_) => panic!("{case} published a usable App"),
+            Err(error) => error,
+        };
+        let path = if case.ends_with("OBJ") {
+            assert!(matches!(error, StartupError::Obj(_)));
+            &config.mesh_path
+        } else {
+            assert!(matches!(error, StartupError::Texture(_)));
+            &config.texture_path
+        };
+        let message = error.to_string();
+        assert!(message.contains(&path.display().to_string()), "{message}");
+        assert!(message.contains("repository root"), "{message}");
+        assert!(message.contains("restored from the source bundle"));
+        assert!(error.source().is_some());
+        assert!(message.contains(match case {
+            "missing OBJ" | "missing PNG" => "open",
+            "invalid OBJ" => ":1:",
+            "corrupt PNG" => "decode",
+            _ => unreachable!(),
+        }));
+    }
+    // A corrected second resource permits a fresh, complete construction.
+    std::fs::copy(reference_path("orientation.png"), &config.texture_path).unwrap();
+    assert!(App::new(800, 600, &config).is_ok());
+}

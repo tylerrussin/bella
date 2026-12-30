@@ -1,0 +1,9 @@
+# Minimal triangle with distinct UVs; no runtime scene assets required.
+o fixture
+v 0 0 0
+v 2 0 0
+v 0 2 0
+vt 0 0
+vt 1 0
+vt 0 1
+f 1/1 2/2 3/3
