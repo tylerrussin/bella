@@ -31,28 +31,19 @@ impl InputState {
     pub fn handle_window_event(&mut self, event: &WindowEvent) {
         if let WindowEvent::KeyboardInput { input, .. } = event {
             if let Some(keycode) = input.virtual_keycode {
-                let pressed = input.state == ElementState::Pressed;
-
-                match keycode {
-                    VirtualKeyCode::W => {
-                        self.forward = pressed;
-                    }
-
-                    VirtualKeyCode::S => {
-                        self.backward = pressed;
-                    }
-
-                    VirtualKeyCode::A => {
-                        self.left = pressed;
-                    }
-
-                    VirtualKeyCode::D => {
-                        self.right = pressed;
-                    }
-
-                    _ => {}
-                }
+                self.handle_key(keycode, input.state);
             }
+        }
+    }
+
+    pub fn handle_key(&mut self, keycode: VirtualKeyCode, state: ElementState) {
+        let pressed = state == ElementState::Pressed;
+        match keycode {
+            VirtualKeyCode::W => self.forward = pressed,
+            VirtualKeyCode::S => self.backward = pressed,
+            VirtualKeyCode::A => self.left = pressed,
+            VirtualKeyCode::D => self.right = pressed,
+            _ => {}
         }
     }
 

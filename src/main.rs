@@ -9,6 +9,8 @@ mod app;
 #[cfg(test)]
 mod tests;
 
+use std::time::{Duration, Instant};
+
 use app::{App, DemoConfig};
 
 use pixels::{Pixels, SurfaceTexture};
@@ -26,6 +28,22 @@ use winit::{
         WindowBuilder,
     },
 };
+
+#[derive(Default)]
+struct FrameClock {
+    previous: Option<Instant>,
+}
+
+impl FrameClock {
+    fn reset(&mut self) {
+        self.previous = None;
+    }
+
+    fn tick(&mut self, now: Instant) -> Duration {
+        self.previous.replace(now)
+            .map_or(Duration::ZERO, |previous| now.saturating_duration_since(previous))
+    }
+}
 
 fn main() {
     let extent = renderer::Extent::default();
@@ -74,6 +92,7 @@ fn main() {
         )
         .unwrap();
 
+    let mut clock = FrameClock::default();
     event_loop.run(
         move |event, _, control_flow| {
             *control_flow = ControlFlow::Poll;
@@ -96,8 +115,10 @@ fn main() {
                     }
                 }
 
+                Event::Suspended | Event::Resumed => clock.reset(),
+
                 Event::MainEventsCleared => {
-                    app.update();
+                    app.update(clock.tick(Instant::now()));
 
                     window.request_redraw();
                 }

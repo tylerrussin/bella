@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::Duration;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -82,8 +82,6 @@ pub struct App {
     mouse_sensitivity: f32,
     movement_speed: f32,
 
-    last_frame: Instant,
-
     world: Mat4x4,
 
     texture: Texture,
@@ -130,8 +128,6 @@ impl App {
             mouse_sensitivity: 0.0025,
             movement_speed: 5.0,
 
-            last_frame: Instant::now(),
-
             world: demo.world.clone(),
 
             texture,
@@ -175,7 +171,18 @@ impl App {
         false
     }
 
-    pub fn update(&mut self) {
+    #[cfg(test)]
+    pub fn camera(&self) -> &Camera {
+        &self.camera
+    }
+
+    #[cfg(test)]
+    pub fn input_mut(&mut self) -> &mut InputState {
+        &mut self.input
+    }
+
+    /// Duration excludes negative and non-finite input. Discard time beyond 50 ms.
+    pub fn update(&mut self, elapsed: Duration) {
         // Mouse look
         let (mouse_dx, mouse_dy) =
             self.input.take_mouse_delta();
@@ -189,16 +196,7 @@ impl App {
         let forward = self.camera.forward();
         let right = self.camera.right();
 
-        // Delta time
-        let now = Instant::now();
-
-        let dt = now
-            .duration_since(self.last_frame)
-            .as_secs_f32()
-            .min(0.05);
-
-        self.last_frame = now;
-
+        let dt = elapsed.min(Duration::from_millis(50)).as_secs_f32();
         let distance = self.movement_speed * dt;
 
         if self.input.forward {
@@ -220,14 +218,6 @@ impl App {
             self.camera.position =
                 self.camera.position - right * distance;
         }
-
-        // Gravity experiments can eventually go here.
-        //
-        // if self.camera.position.y >= 0.0
-        //     || self.camera.position.z > 20.0
-        // {
-        //     self.camera.position.y -= 0.1;
-        // }
     }
 
     pub fn render(&mut self, frame: &mut [u8]) -> Result<(), LayoutError> {

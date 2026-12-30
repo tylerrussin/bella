@@ -1144,3 +1144,104 @@ fn ce007_startup_rejects_nonfinite_transforms() {
         ));
     }
 }
+
+mod ce013 {
+    use super::*;
+    use crate::FrameClock;
+    use crate::app::{App, DemoConfig};
+    use std::time::{Duration, Instant};
+    use winit::event::{
+        ElementState::{Pressed, Released},
+        VirtualKeyCode::{A, D, S, W},
+    };
+
+    fn demo() -> App {
+        App::new(Extent::new(8, 6).unwrap(), &DemoConfig::reference(".")).unwrap()
+    }
+
+    #[test]
+    fn elapsed_is_bounded_and_excess_is_discarded() {
+        let mut app = demo();
+        app.input_mut().handle_key(W, Pressed);
+        for (elapsed, z) in [
+            (Duration::ZERO, 0.0),
+            (Duration::from_millis(20), 0.1),
+            (Duration::from_millis(50), 0.35),
+            (Duration::from_millis(51), 0.6),
+            (Duration::MAX, 0.85),
+            (Duration::ZERO, 0.85),
+        ] {
+            app.update(elapsed);
+            same_position(app.camera().position, Vec3::new(0.0, 1.7, z));
+        }
+    }
+
+    #[test]
+    fn independent_keys_cancel_and_release_at_nonzero_pitch() {
+        let mut app = demo();
+        app.handle_device_event(&DeviceEvent::MouseMotion {
+            delta: (0.0, -800.0),
+        });
+        for key in [W, A, S, D] {
+            app.input_mut().handle_key(key, Pressed);
+        }
+        let step = Duration::from_millis(50);
+        app.update(step);
+        close(app.camera().pitch, 1.5);
+        same_position(app.camera().position, Vec3::new(0.0, 1.7, 0.0));
+        for (first, second) in [(S, A), (W, D)] {
+            app.input_mut().handle_key(first, Released);
+            app.input_mut().handle_key(second, Released);
+            app.update(step);
+            same_position(app.camera().position, Vec3::new(0.25, 1.7, 0.25));
+        }
+        app.input_mut().handle_key(S, Pressed);
+        app.input_mut().handle_key(A, Pressed);
+        app.update(step);
+        same_position(app.camera().position, Vec3::new(0.0, 1.7, 0.0));
+    }
+
+    #[test]
+    fn look_is_consumed_once_before_movement_independently_of_elapsed() {
+        let run = |elapsed| {
+            let mut app = demo();
+            app.input_mut().handle_key(W, Pressed);
+            for delta in [(20.0, 40.0), (80.0, 160.0)] {
+                app.handle_device_event(&DeviceEvent::MouseMotion { delta });
+            }
+            app.update(elapsed);
+            close(app.camera().yaw, -0.25);
+            close(app.camera().pitch, -0.5);
+            let position = app.camera().position;
+            app.update(Duration::ZERO);
+            close(app.camera().yaw, -0.25);
+            close(app.camera().pitch, -0.5);
+            app.handle_device_event(&DeviceEvent::MouseMotion {
+                delta: (0.0, 800.0),
+            });
+            app.update(Duration::ZERO);
+            close(app.camera().pitch, -1.5);
+            [position.x, position.y, position.z]
+        };
+        assert_eq!(run(Duration::ZERO), [0.0, 1.7, 0.0]);
+        let step = Duration::from_millis(20);
+        let result = run(step);
+        assert_eq!(result, run(step));
+        close(result[0], 0.1 * 0.25_f32.sin());
+        close(result[1], 1.7);
+        close(result[2], 0.1 * 0.25_f32.cos());
+    }
+
+    #[test]
+    fn reset_discards_suspended_time_and_resumes_from_first_sample() {
+        let mut clock = FrameClock::default();
+        let start = Instant::now();
+        let step = Duration::from_millis(16);
+        assert_eq!(clock.tick(start), Duration::ZERO);
+        assert_eq!(clock.tick(start + step), step);
+        clock.reset();
+        let resumed = start + Duration::from_secs(60);
+        assert_eq!(clock.tick(resumed), Duration::ZERO);
+        assert_eq!(clock.tick(resumed + step), step);
+    }
+}
