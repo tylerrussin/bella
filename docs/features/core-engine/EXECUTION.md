@@ -231,3 +231,10 @@ Astra is reserved for demonstrably complex engineering; do not silently upgrade.
 | --- | --- | --- | --- |
 | Behavior-document reconciliation | docs / `.worktrees/docs-reconcile` / `agent/docs-reconcile` / gpt-6-luna / high | `f8a199d9c66332532f2a5c0d4b47870c6aa6cd9e` | Own architecture, PRD, PLAN, DECISIONS and agreed task integration notes; never EXECUTION. Reconcile observed behavior, preserve historical evidence and unaccepted gates. |
 | Isolated negative-startup QA | startup_qa / `.worktrees/native-negative-checks` / `agent/native-negative-checks` / gpt-6.2-sol / medium | `f8a199d9c66332532f2a5c0d4b47870c6aa6cd9e` | Read source; own EVIDENCE/native-negative-startup-review.md only. Test isolated asset failures and forced unavailable backend; no visible window, GPU acceptance or profiler claims. |
+
+Native slot: integrator completed bounded host smoke at d2dcab7, timeout124;
+[report](EVIDENCE/integrated-native-smoke.md). No visual or gate acceptance.
+QA investigates the observed Wayland registry cleanup warning read-only before
+any scoped source exception. Its six isolated negative launches and86 tests
+passed; evidence handoff pending. Luna documentation work and Sol timing remain
+active; no new Astra worker was created after the cost policy update.
