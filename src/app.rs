@@ -244,9 +244,9 @@ impl App {
         if code == VirtualKeyCode::Escape && state == ElementState::Pressed {
             return self.exit();
         }
-        if !self.replaying {
-            self.input.handle_key(code, state, synthetic, self.capture_mode().is_some());
-        }
+        // Track release eligibility during replay without granting movement.
+        let active = !self.replaying && self.capture_mode().is_some();
+        self.input.handle_key(code, state, synthetic, active);
         HostAction::None
     }
 
@@ -305,6 +305,15 @@ impl App {
     #[cfg(test)]
     pub fn camera(&self) -> &Camera {
         &self.camera
+    }
+
+    pub fn replaying(&self) -> bool {
+        self.replaying
+    }
+
+    pub fn end_replay(&mut self) -> HostAction {
+        self.replaying = false;
+        self.suspend_navigation()
     }
 
     pub fn apply_replay_pose(&mut self, pose: Pose) {

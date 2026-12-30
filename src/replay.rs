@@ -2,7 +2,7 @@
 
 use std::{
     ffi::OsStr,
-    fs::File,
+    fs::{self, File},
     io::{Read, Write},
     path::Path,
     process::{Command, Stdio},
@@ -91,10 +91,25 @@ impl Assets {
 }
 
 fn read_asset(path: &Path, length: usize, expected: &str) -> Result<Vec<u8>, String> {
+    let contextual = |error| format!("reference-v1 asset {}: {error}", path.display());
+    let regular_required = || {
+        format!(
+            "reference-v1 asset {} must be a regular file",
+            path.display()
+        )
+    };
+    // Inspect the path before opening it, since opening a FIFO can block.
+    if !fs::metadata(path).map_err(contextual)?.is_file() {
+        return Err(regular_required());
+    }
+    let file = File::open(path).map_err(contextual)?;
+    if !file.metadata().map_err(contextual)?.is_file() {
+        return Err(regular_required());
+    }
     let mut bytes = Vec::with_capacity(length + 1);
-    File::open(path)
-        .and_then(|file| file.take((length + 1) as u64).read_to_end(&mut bytes))
-        .map_err(|error| format!("reference-v1 asset {}: {error}", path.display()))?;
+    file.take((length + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(contextual)?;
     if bytes.len() != length {
         return Err(format!(
             "reference-v1 asset {} has an unexpected length; expected {length} bytes",

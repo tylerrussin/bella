@@ -157,21 +157,48 @@ fn apply_action(
     None
 }
 
+fn abort_timed_navigation(
+    cursor: &impl Cursor,
+    app: &mut App,
+    clock: &mut FrameClock,
+    timing: &mut Option<Attempt>,
+    reason: &str,
+) -> Option<ControlFlow> {
+    let attempt = timing.take()?;
+    let replaying = attempt.replaying();
+    attempt.abort(reason);
+    if replaying {
+        let action = app.end_replay();
+        return apply_action(cursor, app, clock, action);
+    }
+    None
+}
+
 fn apply_timed_action(
     cursor: &impl Cursor,
     app: &mut App,
     clock: &mut FrameClock,
     timing: &mut Option<Attempt>,
     action: HostAction,
+    interruption: Option<&str>,
 ) -> Option<ControlFlow> {
     if action == HostAction::Exit {
         timing::abort(timing, "exit requested");
+        return apply_action(cursor, app, clock, action);
     }
+    if let Some(reason) = interruption {
+        if timing.as_ref().is_some_and(Attempt::replaying) {
+            return abort_timed_navigation(cursor, app, clock, timing, reason);
+        }
+        timing::abort(timing, reason);
+    }
+
     let capture_requested = action == HostAction::Capture;
     let flow = apply_action(cursor, app, clock, action);
     if capture_requested && app.capture_mode().is_none() {
-        timing::abort(timing, "cursor capture failed");
-    } else if matches!(flow, Some(ControlFlow::ExitWithCode(_))) {
+        return abort_timed_navigation(cursor, app, clock, timing, "cursor capture failed");
+    }
+    if matches!(flow, Some(ControlFlow::ExitWithCode(_))) {
         timing::abort(timing, "native cursor operation failed");
     }
     flow
@@ -274,11 +301,8 @@ fn main() {
             }
             let was_drawable = surface.drawable();
             let change = surface.event(&event, || window.inner_size(), || window.is_minimized());
-            if timing.as_ref().is_some_and(Attempt::active)
-                && let Some(reason) = timing::interruption(&event, &change)
-            {
-                timing::abort(&mut timing, reason);
-            }
+            let mut interruption = timing.as_ref().filter(|attempt| attempt.active())
+                .and_then(|_| timing::interruption(&event, &change));
             let cursor = NativeCursor {
                 drawable: surface.drawable(),
                 window: &window,
@@ -286,12 +310,22 @@ fn main() {
                 inherited_socket,
             };
             *control_flow = recovery.flow(surface.drawable(), Instant::now());
+            // Let a focus loss or pause update App navigation before releasing.
+            let releases_navigation = change == Change::Pause
+                || matches!(&event, Event::WindowEvent { event: WindowEvent::Focused(false), .. });
+            if !releases_navigation
+                && let Some(reason) = interruption.take()
+                && let Some(flow) = abort_timed_navigation(&cursor, &mut app, &mut clock, &mut timing, reason)
+            {
+                *control_flow = flow;
+                return;
+            }
 
             match change {
                 Change::Keep => {}
                 Change::Pause => {
                     let action = app.suspend_navigation();
-                    if let Some(flow) = apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action) {
+                    if let Some(flow) = apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action, interruption.take()) {
                         *control_flow = flow;
                         return;
                     }
@@ -322,7 +356,7 @@ fn main() {
 
                 Event::NewEvents(StartCause::Init) if window.has_focus() => {
                     let action = app.handle_window_event(&WindowEvent::Focused(true));
-                    if let Some(flow) = apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action) {
+                    if let Some(flow) = apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action, interruption.take()) {
                         *control_flow = flow;
                     }
                 }
@@ -339,7 +373,7 @@ fn main() {
                     ..
                 } => {
                     let action = app.handle_window_event(&event);
-                    if let Some(flow) = apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action) {
+                    if let Some(flow) = apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action, interruption.take()) {
                         *control_flow = flow;
                     }
                 }
@@ -347,7 +381,7 @@ fn main() {
                 Event::Suspended | Event::Resumed => clock.reset(),
 
                 Event::MainEventsCleared if *control_flow == ControlFlow::Poll => {
-                    if !replaying {
+                    if !app.replaying() {
                         let elapsed = clock.tick(Instant::now());
                         if let Some(attempt) = timing.as_mut().filter(|attempt| attempt.sampling()) {
                             let start = Instant::now();
@@ -372,19 +406,26 @@ fn main() {
                                 let Some(physical) = surface.size() else { return };
                                 let redraw = attempt.redraw(&window, display, physical, backend, mode)
                                     .and_then(|phase| {
-                                        if replaying && phase != Redraw::Complete {
+                                        if app.replaying() && phase != Redraw::Complete {
                                             attempt.update_replay(&mut app)?;
                                         }
                                         Ok(phase)
                                     });
                                 match redraw {
-                                    Err(error) => timing::abort(&mut timing, &error),
+                                    Err(error) => {
+                                        if let Some(flow) = abort_timed_navigation(
+                                            &cursor, &mut app, &mut clock, &mut timing, &error,
+                                        ) {
+                                            *control_flow = flow;
+                                            return;
+                                        }
+                                    }
                                     Ok(Redraw::Warmup) => {}
                                     Ok(Redraw::Sample) => sample = true,
                                     Ok(Redraw::Complete) => {
                                         if let Some(attempt) = timing.take() {
                                             let saved = attempt.finish();
-                                            if replaying {
+                                            if app.replaying() {
                                                 app.exit();
                                                 let released = release(&cursor).is_ok();
                                                 *control_flow = if saved && released {
@@ -399,7 +440,12 @@ fn main() {
                                 }
                             }
                             None if attempt.active() => {
-                                timing::abort(&mut timing, "focus or cursor capture lost");
+                                if let Some(flow) = abort_timed_navigation(
+                                    &cursor, &mut app, &mut clock, &mut timing, "focus or cursor capture lost",
+                                ) {
+                                    *control_flow = flow;
+                                    return;
+                                }
                             }
                             None => {}
                         }
@@ -432,12 +478,21 @@ fn main() {
                         (Ok(Ok(())), Some(attempt)) => {
                             if let Some((start, end)) = render_start.zip(render_end)
                                 && let Err(error) = attempt.frame(start, end, present_elapsed, post_clip)
+                                && let Some(flow) = abort_timed_navigation(
+                                    &cursor, &mut app, &mut clock, &mut timing, error,
+                                )
                             {
-                                timing::abort(&mut timing, error);
+                                *control_flow = flow;
+                                return;
                             }
                         }
                         (Ok(Err(error)), Some(_)) => {
-                            timing::abort(&mut timing, &format!("presentation failed: {error}"));
+                            if let Some(flow) = abort_timed_navigation(
+                                &cursor, &mut app, &mut clock, &mut timing, &format!("presentation failed: {error}"),
+                            ) {
+                                *control_flow = flow;
+                                return;
+                            }
                         }
                         (Err(error), Some(_)) => {
                             let diagnostic = error.diagnostic(extent, surface.size(), backend);

@@ -1584,8 +1584,8 @@ mod ce015 {
     use winit::window::CursorGrabMode;
 
     #[derive(Default)]
-    struct Fake {
-        log: RefCell<Vec<&'static str>>,
+    pub(super) struct Fake {
+        pub(super) log: RefCell<Vec<&'static str>>,
         motion_error: Option<&'static str>,
         failures: Vec<CursorGrabMode>,
     }
@@ -2968,18 +2968,23 @@ mod ce019_timing {
 }
 
 mod ce020_replay {
-    use super::*;
+    use super::{ce015::Fake, *};
     use crate::{
+        FrameClock, abort_timed_navigation,
         app::{App, CaptureMode, DemoConfig, HostAction},
+        apply_timed_action,
         replay::{self, Assets},
-        timing::{Capture, Redraw},
+        timing::{Attempt, Capture, Redraw},
     };
     use std::{
         ffi::OsStr,
         fs,
         time::{Duration, Instant},
     };
-    use winit::event::{ElementState, VirtualKeyCode, WindowEvent};
+    use winit::{
+        event::{ElementState, VirtualKeyCode, WindowEvent},
+        event_loop::ControlFlow,
+    };
 
     fn assert_pose(elapsed: Duration, expected: [f32; 4]) {
         let pose = replay::pose(elapsed);
@@ -3078,6 +3083,145 @@ mod ce020_replay {
             app.source_mesh_bounds(),
             [(-6.0, 6.0), (0.0, 5.0), (3.0, 14.0)]
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn ce020_rejects_directory_and_fifo_assets() {
+        use std::{io::Write, process::Command};
+
+        let (_temp, demo) = fixture();
+        fs::remove_file(&demo.mesh_path).unwrap();
+        fs::create_dir(&demo.mesh_path).unwrap();
+        let error = Assets::load(&demo).err().unwrap();
+        assert!(error.contains("scene.obj") && error.contains("must be a regular file"));
+        fs::remove_dir(&demo.mesh_path).unwrap();
+
+        assert!(
+            Command::new("mkfifo")
+                .arg(&demo.mesh_path)
+                .status()
+                .unwrap()
+                .success()
+        );
+        // Give a regressed reader enough data to reach the byte cap instead
+        // of hanging the test on open or read. Linux permits a FIFO RDWR open.
+        let mut endpoint = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&demo.mesh_path)
+            .unwrap();
+        endpoint.write_all(&[0; 810]).unwrap();
+        let error = Assets::load(&demo).err().unwrap();
+        assert!(error.contains("scene.obj") && error.contains("must be a regular file"));
+    }
+
+    #[test]
+    fn ce020_host_abort_releases_and_recaptures_live_without_stale_input() {
+        for (focus_lost, reason) in [(true, "focus lost"), (false, "window moved")] {
+            let (temp, demo) = fixture();
+            let assets = Assets::load(&demo).unwrap();
+            let mut app = App::new_replay(Extent::new(8, 8).unwrap(), &demo, &assets).unwrap();
+            let path = temp.0.join("attempt");
+            let mut timing = Some(Attempt::start(path.clone(), true, true).unwrap());
+            let cursor = Fake::default();
+            let mut clock = FrameClock::default();
+            let action = app.handle_window_event(&WindowEvent::Focused(true));
+            assert_eq!(
+                apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action, None),
+                None
+            );
+            assert_eq!(cursor.log.take(), ["motion", "lock", "hide"]);
+            app.handle_key(VirtualKeyCode::W, ElementState::Pressed, false);
+            app.handle_device_event(&DeviceEvent::MouseMotion {
+                delta: (100.0, 50.0),
+            });
+            let now = Instant::now();
+            clock.tick(now);
+
+            let flow = if focus_lost {
+                let action = app.handle_window_event(&WindowEvent::Focused(false));
+                apply_timed_action(
+                    &cursor,
+                    &mut app,
+                    &mut clock,
+                    &mut timing,
+                    action,
+                    Some(reason),
+                )
+            } else {
+                abort_timed_navigation(&cursor, &mut app, &mut clock, &mut timing, reason)
+            };
+            assert_eq!(flow, None);
+            assert!(timing.is_none());
+            assert!(!app.replaying());
+            assert_eq!(app.capture_mode(), None);
+            assert_eq!(cursor.log.take(), ["release", "show"]);
+            assert_eq!(clock.tick(now + Duration::from_secs(1)), Duration::ZERO);
+            let log = fs::read_to_string(path.join("attempt.txt")).unwrap();
+            assert!(log.contains("status=aborted") && log.contains(reason));
+            assert!(!path.join("frames.csv").exists());
+
+            if focus_lost {
+                assert_eq!(app.left_press(), HostAction::None);
+            }
+            let action = app.handle_window_event(&WindowEvent::Focused(true));
+            assert_eq!(
+                apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action, None),
+                None
+            );
+            assert_eq!(app.capture_mode(), None);
+            assert!(cursor.log.take().is_empty());
+            let action = app.left_press();
+            assert_eq!(
+                apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action, None),
+                None
+            );
+            assert_eq!(app.capture_mode(), Some(CaptureMode::Locked));
+            assert_eq!(cursor.log.take(), ["motion", "lock", "hide"]);
+            // A repeat from a key held through the transition cannot activate it.
+            app.handle_key(VirtualKeyCode::W, ElementState::Pressed, false);
+            app.update(Duration::from_millis(20));
+            same_position(app.camera().position, Vec3::point(0.0, 1.7, 0.0));
+            assert_eq!((app.camera().yaw, app.camera().pitch), (0.0, 0.0));
+            app.handle_key(VirtualKeyCode::W, ElementState::Released, false);
+            app.handle_key(VirtualKeyCode::W, ElementState::Pressed, false);
+            app.update(Duration::from_millis(20));
+            assert!(app.camera().position.z > 0.0);
+        }
+    }
+
+    #[test]
+    fn ce020_host_exit_takes_priority_over_replay_restoration() {
+        for close_window in [false, true] {
+            let (temp, demo) = fixture();
+            let assets = Assets::load(&demo).unwrap();
+            let mut app = App::new_replay(Extent::new(8, 8).unwrap(), &demo, &assets).unwrap();
+            activate(&mut app);
+            let path = temp.0.join("attempt");
+            let mut timing = Some(Attempt::start(path.clone(), true, true).unwrap());
+            let cursor = Fake::default();
+            let action = if close_window {
+                app.handle_window_event(&WindowEvent::CloseRequested)
+            } else {
+                app.handle_key(VirtualKeyCode::Escape, ElementState::Pressed, false)
+            };
+            assert_eq!(
+                apply_timed_action(
+                    &cursor,
+                    &mut app,
+                    &mut FrameClock::default(),
+                    &mut timing,
+                    action,
+                    Some("interruption"),
+                ),
+                Some(ControlFlow::Exit)
+            );
+            assert_eq!(cursor.log.take(), ["release", "show"]);
+            assert!(timing.is_none());
+            let log = fs::read_to_string(path.join("attempt.txt")).unwrap();
+            assert!(log.contains("status=aborted") && log.contains("exit requested"));
+        }
     }
 
     #[test]

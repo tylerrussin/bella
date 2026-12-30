@@ -275,6 +275,10 @@ impl Attempt {
             Some(value) if value == "1" => true,
             Some(_) => return Err("BELLA_TIMING_SMOKE must be unset or 1".into()),
         };
+        Self::start(path, replay, smoke).map(Some)
+    }
+
+    pub(crate) fn start(path: PathBuf, replay: bool, smoke: bool) -> Result<Self, String> {
         let (mode, warmup, duration) = match (replay, smoke) {
             (true, true) => ("smoke-replay", 1, 2),
             (true, false) => ("protocol-replay", 10, 60),
@@ -293,7 +297,7 @@ impl Attempt {
             MAX_ROWS,
         );
         match capture {
-            Ok(capture) => Ok(Some(Self {
+            Ok(capture) => Ok(Self {
                 path,
                 capture,
                 metadata,
@@ -301,7 +305,7 @@ impl Attempt {
                 replay,
                 submitted: 0,
                 terminal: false,
-            })),
+            }),
             Err(error) => {
                 metadata
                     .write(&path)
