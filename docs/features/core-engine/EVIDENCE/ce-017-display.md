@@ -50,3 +50,23 @@ Reference SHA-256 values checked via `sha256sum`:
 
 - `assets/reference/scene.obj` — `50d1844f91e05a005e6a4c6b46e318b04afa6b9a9dc86a028c42757671e022c1`
 - `assets/reference/orientation.png` — `d71ee36f4576299c4d263923af9dd164f29b12155be2d4928e3bf5a881619c37`
+
+## Independent review follow-up
+
+Review found that fatal device failures during surface acquisition and
+presentation could bypass cleanup. Inspection of wgpu 0.16.3
+`src/backend/direct.rs` and wgpu-core 0.16.1 `src/present.rs` confirmed
+these paths. The locked pixels builder also calls wgpu's environment
+adapter selection, which panics when WGPU_ADAPTER_NAME matches no adapter.
+
+Source `eca6f0cea544f1466159937cb4f226ad38c96e28` handles the
+Surface::get_current_texture_view and Surface::present panic prefixes only
+when the final cause is exactly `Not enough memory left` or
+`Parent device is lost`. The exact missing-adapter override message is handled only during
+pixels creation. Other acquire/present validation panics propagate. The
+default hook and unwinding limitations above still apply.
+
+With `CARGO_TARGET_DIR` unset, `bash scripts/verify.sh` passed again with 77
+tests, unchanged warning counts and no new dependency. The two additional
+headless tests inject panic messages, verify fatal cleanup and distinguish
+unrelated errors. No native display or actual device failure was exercised.
