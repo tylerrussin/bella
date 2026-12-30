@@ -2155,3 +2155,82 @@ mod ce016 {
         close(app.camera().pitch, 0.0);
     }
 }
+
+mod ce011_numeric {
+    use super::*;
+    use crate::renderer::clipping::clip_view;
+
+    fn triangle(z: f32, y: f32) -> Triangle {
+        let mut tri = Triangle {
+            p: [
+                Vec3::point(0.0, 0.0, z),
+                Vec3::point(0.05, y, 0.0),
+                Vec3::point(-0.05, y, 0.0),
+            ],
+            ..Triangle::default()
+        };
+        tri.uv[0].u = 1.0;
+        tri.uv[1].v = 1.0;
+        tri
+    }
+
+    fn draw(z: f32, y: f32) -> Vec<f32> {
+        let mut frame = vec![0; 128 * 128 * 4];
+        let mut depth = vec![0.0; 128 * 128];
+        let mut target =
+            RenderTarget::new(Extent::new(128, 128).unwrap(), &mut frame, &mut depth).unwrap();
+        target.clear();
+        render_mesh(
+            &mut target,
+            &Mesh {
+                tris: vec![triangle(z, y)],
+            },
+            Vec3::default(),
+            Vec3::direction(0.0, 0.0, 1.0),
+            &Projection::new(90.0, 1.0, 0.1, 1000.0).unwrap(),
+            &identity(),
+            TextureView::new(1, 1, &[255; 4]).unwrap(),
+        );
+        depth
+    }
+
+    #[test]
+    fn ce011_numeric_near_edge_does_not_cover_next_pixel_center() {
+        for z in [1200.0, 50.0] {
+            // Near-edge y is 64 + 31.5 * (1 - 0.1/z) to within 0.0001 pixel.
+            let depth = draw(z, -0.04921875);
+            assert!(depth[94 * 128 + 64].is_finite());
+            let sample = depth[95 * 128 + 64];
+            assert_eq!(sample, f32::INFINITY, "apex {z}");
+        }
+    }
+
+    #[test]
+    fn ce011_numeric_distant_apex_retains_visible_region() {
+        let depth = draw(4194304.0, -0.05);
+        assert!((0.0..=1.0).contains(&depth[80 * 128 + 64]));
+    }
+
+    #[test]
+    fn ce011_numeric_intersections_keep_exact_depth_and_small_uv_weight() {
+        let projection = Projection::new(90.0, 1.0, 0.1, 1000.0).unwrap();
+        for z in [4194304.0, 1200.0] {
+            let parts: Vec<_> = clip_view(&triangle(z, -0.05), &projection).collect();
+            assert_eq!(parts.len(), 2);
+            for part in parts {
+                for (p, uv) in part.p.into_iter().zip(part.uv) {
+                    assert!(
+                        p.z == 0.1 || p.z == 1000.0,
+                        "apex {z}, intersection {}",
+                        p.z
+                    );
+                    // The apex alone contributes u, so its weight is exactly z_view / z_apex.
+                    let expected = p.z / z;
+                    assert!((uv.u - expected).abs() <= expected * 2.0 * f32::EPSILON);
+                    close(uv.v, if p.x > 0.0 { 1.0 - expected } else { 0.0 });
+                    assert_eq!(uv.w, 1.0);
+                }
+            }
+        }
+    }
+}

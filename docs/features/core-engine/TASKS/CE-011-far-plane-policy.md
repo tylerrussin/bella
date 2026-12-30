@@ -2,7 +2,7 @@
 
 Milestone: M2. Gate: G1. Traceability: FR-02; Q3.
 
-Status: Implemented and headless verified. [View clipping evidence](../EVIDENCE/ce-011-view-clipping.md) awaits integration review.
+Status: Implemented and headless verified. See [initial view clipping evidence](../EVIDENCE/ce-011-view-clipping.md) and the [numerical follow-up](../EVIDENCE/ce-011-numeric-followup.md) awaiting re-review.
 
 Dependencies: [CE-002](CE-002-g1-behavior-decisions.md), [CE-008](CE-008-shared-projection-config.md)
 
