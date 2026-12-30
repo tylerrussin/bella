@@ -70,6 +70,15 @@ impl SurfaceState {
         self.observe(size, minimized() == Some(true))
     }
 
+    pub fn size(&self) -> Option<Size> {
+        self.drawable
+    }
+
+    pub fn recovery_size(&mut self, size: Size, minimized: bool) -> Option<Size> {
+        self.observe(size, minimized);
+        self.drawable
+    }
+
     fn observe(&mut self, size: Size, minimized: bool) -> Change {
         self.minimized = minimized;
         let next =

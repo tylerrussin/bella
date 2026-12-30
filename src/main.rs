@@ -6,6 +6,7 @@ mod camera;
 mod input;
 mod app;
 mod presentation;
+mod recovery;
 
 #[cfg(test)]
 mod tests;
@@ -15,6 +16,7 @@ use std::time::{Duration, Instant};
 use app::{App, CaptureMode, DemoConfig, HostAction};
 
 use presentation::{Change, Presentation, SurfaceState};
+use recovery::{Failure, Recovery, checked, native};
 
 use winit::{
     event::{
@@ -176,6 +178,13 @@ fn apply_action(
     None
 }
 
+fn display_exit(cursor: &impl Cursor, app: &mut App, diagnostic: &str) -> ControlFlow {
+    eprintln!("{diagnostic}");
+    app.exit();
+    let _ = release(cursor);
+    ControlFlow::ExitWithCode(1)
+}
+
 fn main() {
     let extent = renderer::Extent::default();
     let (width, height) = extent.dimensions();
@@ -191,22 +200,37 @@ fn main() {
     // winit may consume WAYLAND_SOCKET when it opens the display.
     #[cfg(target_os = "linux")]
     let inherited_socket = std::env::var_os("WAYLAND_SOCKET").is_some();
-    let event_loop = EventLoop::new();
+    let event_loop = native("Window event loop creation", EventLoop::new)
+        .unwrap_or_else(|error| {
+            eprintln!("{}", error.diagnostic(extent, None, "winit"));
+            std::process::exit(1);
+        });
+    #[cfg(target_os = "linux")]
+    let backend = {
+        use winit::platform::wayland::EventLoopWindowTargetExtWayland;
+        if event_loop.is_wayland() { "Wayland" } else { "X11" }
+    };
+    #[cfg(not(target_os = "linux"))]
+    let backend = "winit";
 
-    let window = WindowBuilder::new()
+    let builder = WindowBuilder::new()
         .with_title("3D Demo")
         .with_inner_size(
             winit::dpi::LogicalSize::new(
                 width,
                 height,
             )
-        )
-        .build(&event_loop)
-        .unwrap();
+        );
+    let window = checked("Window creation", || builder.build(&event_loop))
+        .unwrap_or_else(|error| {
+            eprintln!("{}", error.diagnostic(extent, None, backend));
+            std::process::exit(1);
+        });
 
     let mut surface = SurfaceState::default();
     let mut display: Option<Presentation> = None;
     let mut clock = FrameClock::default();
+    let mut recovery = Recovery::default();
     event_loop.run(
         move |event, _, control_flow| {
             if matches!(*control_flow, ControlFlow::ExitWithCode(_)) {
@@ -220,7 +244,7 @@ fn main() {
                 #[cfg(target_os = "linux")]
                 inherited_socket,
             };
-            *control_flow = if surface.drawable() { ControlFlow::Poll } else { ControlFlow::Wait };
+            *control_flow = recovery.flow(surface.drawable(), Instant::now());
 
             match change {
                 Change::Keep => {}
@@ -236,17 +260,18 @@ fn main() {
                         clock.reset();
                     }
                     let result = match &mut display {
-                        Some(current) => current.resize(size).map_err(pixels::Error::from),
-                        None => Presentation::new(&window, extent, size).map(|new| display = Some(new)),
+                        Some(current) => checked("Surface resize", || current.resize(size)),
+                        None => checked("Pixels creation", || Presentation::new(&window, extent, size))
+                            .map(|new| display = Some(new)),
                     };
                     if let Err(error) = result {
-                        eprintln!("Surface configuration failed for {size:?}: {error}");
-                        app.exit();
-                        let _ = release(&cursor);
-                        *control_flow = ControlFlow::ExitWithCode(1);
+                        *control_flow = display_exit(&cursor, &mut app,
+                            &error.diagnostic(extent, Some(size), backend));
                         return;
                     }
-                    window.request_redraw();
+                    if *control_flow == ControlFlow::Poll {
+                        window.request_redraw();
+                    }
                 }
             }
 
@@ -277,29 +302,51 @@ fn main() {
 
                 Event::Suspended | Event::Resumed => clock.reset(),
 
-                Event::MainEventsCleared if surface.drawable() => {
+                Event::MainEventsCleared if *control_flow == ControlFlow::Poll => {
                     app.update(clock.tick(Instant::now()));
 
                     window.request_redraw();
                 }
 
-                Event::RedrawRequested(_) if surface.drawable() => {
+                Event::RedrawRequested(_) if *control_flow == ControlFlow::Poll => {
                     let Some(display) = &mut display else { return };
                     let frame = display.pixels.frame_mut();
 
                     if let Err(error) = app.render(frame) {
-                        eprintln!("Invalid render storage for {width}x{height}: {error:?}");
-                        app.exit();
-                        let _ = release(&cursor);
-                        *control_flow = ControlFlow::ExitWithCode(1);
+                        let failure = Failure { operation: "CPU frame rendering", cause: format!("{error:?}") };
+                        *control_flow = display_exit(&cursor, &mut app,
+                            &failure.diagnostic(extent, surface.size(), backend));
                         return;
                     }
 
-                    if let Err(error) = display.present() {
-                        eprintln!("Surface presentation failed: {error}");
-                        app.exit();
-                        let _ = release(&cursor);
-                        *control_flow = ControlFlow::ExitWithCode(1);
+                    let result = native("Presentation", || display.present()).and_then(|result| {
+                        recovery.finish(result, Instant::now(), || {
+                            let size = surface.recovery_size(
+                                window.inner_size(), window.is_minimized() == Some(true),
+                            );
+                            if let Some(size) = size {
+                                checked("Surface reconfiguration", || display.resize(size))
+                            } else {
+                                app.suspend_navigation();
+                                clock.reset();
+                                release(&cursor).map_err(|cause| Failure {
+                                    operation: "Cursor release",
+                                    cause,
+                                })
+                            }
+                        })
+                    });
+                    match result {
+                        Err(error) => {
+                            *control_flow = display_exit(&cursor, &mut app,
+                                &error.diagnostic(extent, surface.size(), backend));
+                        }
+                        Ok(report) => {
+                            if let Some(cause) = report {
+                                eprintln!("Dropped frame ({backend}): {cause}. Waiting before retry.");
+                            }
+                            *control_flow = recovery.flow(surface.drawable(), Instant::now());
+                        }
                     }
                 }
 

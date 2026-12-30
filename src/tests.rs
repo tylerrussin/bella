@@ -2234,3 +2234,250 @@ mod ce011_numeric {
         }
     }
 }
+
+mod ce017 {
+    use super::*;
+    use crate::app::{App, CaptureMode, DemoConfig, HostAction};
+    use crate::presentation::{Size, SurfaceState};
+    use crate::recovery::{Failure, Recovery, checked, native};
+    use crate::{Cursor, display_exit};
+    use pixels::wgpu::SurfaceError::{Lost, OutOfMemory, Outdated, Timeout};
+    use std::cell::Cell;
+    use std::time::{Duration, Instant};
+    use winit::event::{ElementState::Pressed, VirtualKeyCode::Escape, WindowEvent};
+    use winit::event_loop::ControlFlow::{ExitWithCode, Poll, Wait, WaitUntil};
+    use winit::window::CursorGrabMode;
+
+    fn demo() -> App {
+        App::new(Extent::new(8, 6).unwrap(), &DemoConfig::reference(".")).unwrap()
+    }
+
+    fn no_resize() -> Result<(), Failure> {
+        panic!("unexpected reconfiguration")
+    }
+
+    #[test]
+    fn retry_waits_sixteen_ms_keeps_count_across_pause_and_exits_on_third_failure() {
+        let mut recovery = Recovery::default();
+        let start = Instant::now();
+        let step = Duration::from_millis(16);
+        let warning = recovery
+            .finish(Err(Timeout.into()), start, no_resize)
+            .unwrap()
+            .unwrap();
+        assert!(warning.contains("timeout"));
+        assert_eq!(
+            recovery.flow(true, start + step - Duration::from_nanos(1)),
+            WaitUntil(start + step)
+        );
+        assert_eq!(recovery.flow(false, start + step), Wait);
+        assert_eq!(recovery.flow(true, start + step), Poll);
+        let mut calls = 0;
+        assert!(
+            recovery
+                .finish(Err(Lost.into()), start + step, || {
+                    calls += 1;
+                    Ok(())
+                })
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(calls, 1);
+        assert_eq!(
+            recovery.flow(true, start + step),
+            WaitUntil(start + step * 2)
+        );
+        let failure = recovery
+            .finish(Err(Outdated.into()), start + step * 2, no_resize)
+            .unwrap_err();
+        assert!(failure.operation.contains("three consecutive"));
+        assert!(failure.cause.contains("changed"));
+    }
+
+    #[test]
+    fn success_resets_failure_streak_and_warnings_stay_rate_limited() {
+        let mut recovery = Recovery::default();
+        let start = Instant::now();
+        for ms in [0, 16, 32, 48, 1000] {
+            let at = start + Duration::from_millis(ms);
+            let report = recovery.finish(Err(Timeout.into()), at, no_resize).unwrap();
+            assert_eq!(report.is_some(), ms == 0 || ms == 1000);
+            if ms == 16 || ms == 48 {
+                recovery
+                    .finish(Ok(()), at + Duration::from_millis(16), no_resize)
+                    .unwrap();
+                assert_eq!(recovery.flow(true, at + Duration::from_millis(16)), Poll);
+            }
+        }
+    }
+
+    #[test]
+    fn lost_or_outdated_uses_latest_drawable_size_once_and_pauses_at_zero() {
+        let mut recovery = Recovery::default();
+        let mut surface = SurfaceState::default();
+        let mut seen = vec![];
+        let start = Instant::now();
+        for (i, (error, size)) in [(Outdated, Size::new(901, 700)), (Lost, Size::new(0, 700))]
+            .into_iter()
+            .enumerate()
+        {
+            recovery
+                .finish(
+                    Err(error.into()),
+                    start + Duration::from_millis(i as u64 * 16),
+                    || {
+                        if let Some(latest) = surface.recovery_size(size, false) {
+                            seen.push(latest);
+                        }
+                        Ok(())
+                    },
+                )
+                .unwrap();
+        }
+        assert_eq!(seen, [Size::new(901, 700)]);
+        assert_eq!(
+            recovery.flow(surface.drawable(), start + Duration::from_secs(5)),
+            Wait
+        );
+        assert_eq!(
+            surface.recovery_size(Size::new(820, 620), false),
+            Some(Size::new(820, 620))
+        );
+        assert!(
+            recovery
+                .finish(
+                    Err(Timeout.into()),
+                    start + Duration::from_secs(5),
+                    no_resize
+                )
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn failed_reconfiguration_and_unhandled_errors_are_immediately_fatal() {
+        for error in [OutOfMemory.into(), pixels::Error::AdapterNotFound] {
+            let failure = Recovery::default()
+                .finish(Err(error), Instant::now(), no_resize)
+                .unwrap_err();
+            assert_eq!(failure.operation, "Presentation");
+        }
+        let failure = Recovery::default()
+            .finish(Err(Lost.into()), Instant::now(), || {
+                checked("Surface reconfiguration", || {
+                    Err(pixels::TextureError::TextureHeight(100000))
+                })
+            })
+            .unwrap_err();
+        assert_eq!(failure.operation, "Surface reconfiguration");
+        assert!(failure.cause.contains("100000") && failure.cause.contains("lost"));
+    }
+
+    #[derive(Default)]
+    struct ExitCursor {
+        released: Cell<bool>,
+        visible: Cell<bool>,
+    }
+
+    impl Cursor for ExitCursor {
+        fn drawable(&self) -> bool {
+            true
+        }
+        fn check_motion(&self) -> Result<(), String> {
+            unreachable!()
+        }
+        fn grab(&self, mode: CursorGrabMode) -> Result<(), String> {
+            assert_eq!(mode, CursorGrabMode::None);
+            self.released.set(true);
+            Ok(())
+        }
+        fn visible(&self, visible: bool) {
+            self.visible.set(visible);
+        }
+    }
+
+    #[test]
+    fn failed_creation_and_resize_preserve_context_and_clean_up() {
+        for (operation, error) in [
+            ("Pixels creation", pixels::Error::AdapterNotFound),
+            (
+                "Surface resize",
+                pixels::TextureError::TextureWidth(90000).into(),
+            ),
+        ] {
+            let failure = checked(operation, || Err::<(), _>(error)).unwrap_err();
+            let message =
+                failure.diagnostic(Extent::default(), Some(Size::new(90000, 720)), "Wayland");
+            for item in [
+                operation,
+                "800x600",
+                "90000x720",
+                "Wayland",
+                "driver",
+                "relaunch",
+                &failure.cause,
+            ] {
+                assert!(message.contains(item), "{message}");
+            }
+            let mut app = demo();
+            app.handle_window_event(&WindowEvent::Focused(true));
+            app.capture_result(Some(CaptureMode::Locked));
+            let cursor = ExitCursor::default();
+            assert_eq!(display_exit(&cursor, &mut app, &message), ExitWithCode(1));
+            assert!(cursor.released.get() && cursor.visible.get());
+            assert_eq!(app.capture_mode(), None);
+        }
+    }
+
+    #[test]
+    fn known_backend_panics_become_failures_and_programming_errors_propagate() {
+        for text in [
+            "Failed to initialize any backend! Wayland status: unavailable",
+            "Error in Surface::configure: invalid size",
+        ] {
+            let failure = native("Setup", || panic!("{text}")).unwrap_err();
+            assert_eq!(failure.cause, text);
+        }
+        assert!(std::panic::catch_unwind(|| native("Setup", || panic!("unrelated bug"))).is_err());
+    }
+
+    #[test]
+    fn escape_and_close_exit_in_every_navigation_state() {
+        for escape in [false, true] {
+            for state in [
+                "initial",
+                "focused",
+                "active",
+                "unfocused",
+                "paused",
+                "restored",
+            ] {
+                let mut app = demo();
+                if state != "initial" {
+                    app.handle_window_event(&WindowEvent::Focused(true));
+                    app.capture_result((state != "focused").then_some(CaptureMode::Locked));
+                }
+                match state {
+                    "unfocused" => {
+                        app.handle_window_event(&WindowEvent::Focused(false));
+                    }
+                    "paused" | "restored" => {
+                        app.suspend_navigation();
+                        if state == "restored" {
+                            app.left_press();
+                            app.capture_result(Some(CaptureMode::Confined));
+                        }
+                    }
+                    _ => {}
+                }
+                let action = if escape {
+                    app.handle_key(Escape, Pressed, false)
+                } else {
+                    app.handle_window_event(&WindowEvent::CloseRequested)
+                };
+                assert_eq!(action, HostAction::Exit);
+                assert_eq!(app.capture_mode(), None);
+            }
+        }
+    }
+}
