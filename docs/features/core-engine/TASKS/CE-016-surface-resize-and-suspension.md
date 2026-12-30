@@ -2,7 +2,7 @@
 
 Milestone: M3. Gate: G1. Traceability: FR-03; Q4.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Implemented on the worker branch, pending integration review. See [CE-016 evidence](../EVIDENCE/ce-016-presentation.md).
 
 Dependencies: [CE-007](CE-007-render-buffer-contracts.md), [CE-013](CE-013-deterministic-demo-update.md), [CE-015](CE-015-pointer-capture-lifecycle.md)
 
