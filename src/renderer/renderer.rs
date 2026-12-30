@@ -14,26 +14,20 @@ use crate::math::mat4::{
 use super::{
     calculate_lighting,
     fill_triangle,
-    reset_screen,
+    RenderTarget, TextureView,
     triangle_clip_against_plane,
 };
 
 pub fn render_screen(
-    frame: &mut [u8],
-    depth_buffer: &mut [f32],
+    target: &mut RenderTarget<'_>,
     mesh: &Mesh,
     camera: Vec3,
     look_dir: Vec3,
     projection: &Mat4x4,
     theta: f32,
-    width: u32,
-    height: u32,
-    pixels: &Vec<u8>,
-    texture_width: u32,
-    texture_height: u32,
+    texture: TextureView<'_>,
 ) {
-    reset_screen(frame);
-    depth_buffer.fill(f32::INFINITY);
+    target.clear();
 
     let mat_rot_z = rotation_z(theta * 0.5);
     let mat_rot_x = rotation_x(theta);
@@ -46,27 +40,22 @@ pub fn render_screen(
     mat_world = multiply_matrix(&mat_world, &mat_trans);
 
     render_mesh(
-        frame, depth_buffer, mesh, camera, look_dir, projection, &mat_world,
-        width, height, pixels, texture_width, texture_height,
+        target, mesh, camera, look_dir, projection, &mat_world, texture,
     );
 }
 
 // Draw a world-space mesh without clearing. Scene batches share one depth buffer.
 pub fn render_mesh(
-    frame: &mut [u8],
-    depth_buffer: &mut [f32],
+    target: &mut RenderTarget<'_>,
     mesh: &Mesh,
     camera: Vec3,
     look_dir: Vec3,
     projection: &Mat4x4,
     mat_world: &Mat4x4,
-    width: u32,
-    height: u32,
-    pixels: &Vec<u8>,
-    texture_width: u32,
-    texture_height: u32,
+    texture: TextureView<'_>,
 ) {
 
+    let (width, height) = target.dimensions();
     let v_target = camera + look_dir;
 
     let v_up = Vec3 {
@@ -182,6 +171,10 @@ pub fn render_mesh(
                 let w0 = tri_projected.p[0].w;
                 let w1 = tri_projected.p[1].w;
                 let w2 = tri_projected.p[2].w;
+
+                if [w0, w1, w2].iter().any(|w| !w.is_finite() || *w <= 0.0) {
+                    continue;
+                }
 
                 // Prepare perspective-correct texture coordinates
                 tri_projected.uv[0].u /= w0;
@@ -304,27 +297,7 @@ pub fn render_mesh(
 
         // Fill and optionally draw triangle edges
         for t in &list_triangles {
-            fill_triangle(
-                frame,
-                depth_buffer,
-                t,
-                width as usize,
-                height as usize,
-                &pixels,
-                texture_width,
-                texture_height,
-            );
-
-            // draw_triangle(
-            //     frame,
-            //     t.p[0].x as i32, t.p[0].y as i32,
-            //     t.p[1].x as i32, t.p[1].y as i32,
-            //     t.p[2].x as i32, t.p[2].y as i32,
-            //     WHITE,
-            //     width as i32,
-            //     height as i32,
-            //  );
+            fill_triangle(target, t, texture);
         }
     }
-
 }

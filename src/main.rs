@@ -28,10 +28,10 @@ use winit::{
 };
 
 fn main() {
-    let width = 800;
-    let height = 600;
+    let extent = renderer::Extent::default();
+    let (width, height) = extent.dimensions();
 
-    let mut app = match App::new(width, height, &DemoConfig::reference(".")) {
+    let mut app = match App::new(extent, &DemoConfig::reference(".")) {
         Ok(app) => app,
         Err(error) => {
             eprintln!("Startup failed: {error}");
@@ -106,7 +106,11 @@ fn main() {
                     let frame =
                         pixels.frame_mut();
 
-                    app.render(frame);
+                    if let Err(error) = app.render(frame) {
+                        eprintln!("Invalid render storage for {width}x{height}: {error:?}");
+                        *control_flow = ControlFlow::ExitWithCode(1);
+                        return;
+                    }
 
                     pixels.render().unwrap();
                 }

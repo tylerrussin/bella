@@ -16,7 +16,7 @@ use crate::loader::texture::{Texture, TextureError, load_texture};
 use crate::loader::{load_obj, obj::ObjError};
 use crate::math::mat4::{identity, make_projection, Mat4x4};
 use crate::math::vec3::Vec3;
-use crate::renderer::{reset_screen, renderer::render_mesh};
+use crate::renderer::{Extent, LayoutError, RenderTarget, TextureView, renderer::render_mesh};
 
 /// Code-level demo selection; relative paths resolve from the caller's working directory.
 pub struct DemoConfig {
@@ -43,6 +43,7 @@ impl DemoConfig {
 
 #[derive(Debug)]
 pub enum StartupError {
+    NonfiniteTransform,
     Obj(ObjError),
     Texture(TextureError),
 }
@@ -50,6 +51,7 @@ pub enum StartupError {
 impl fmt::Display for StartupError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::NonfiniteTransform => return write!(f, "supply finite camera and world transform values in DemoConfig"),
             Self::Obj(error) => write!(f, "{error}; check the OBJ path/read access and supported triangular v/vt import format")?,
             Self::Texture(error) => write!(f, "{error}")?,
         }
@@ -60,6 +62,7 @@ impl fmt::Display for StartupError {
 impl std::error::Error for StartupError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         Some(match self {
+            Self::NonfiniteTransform => return None,
             Self::Obj(error) => error,
             Self::Texture(error) => error,
         })
@@ -67,8 +70,7 @@ impl std::error::Error for StartupError {
 }
 
 pub struct App {
-    pub width: u32,
-    pub height: u32,
+    extent: Extent,
 
     mesh: Mesh,
     camera: Camera,
@@ -88,7 +90,15 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(width: u32, height: u32, demo: &DemoConfig) -> Result<Self, StartupError> {
+    pub fn new(extent: Extent, demo: &DemoConfig) -> Result<Self, StartupError> {
+        let p = demo.camera_position;
+        if ![p.x, p.y, p.z, p.w, demo.camera_yaw, demo.camera_pitch]
+            .into_iter().all(f32::is_finite)
+            || (0..4).any(|row| (0..4).any(|col| !demo.world.get(row, col).is_finite()))
+        {
+            return Err(StartupError::NonfiniteTransform);
+        }
+
         // Neither resource nor runtime state is published until both loads succeed.
         let mesh = load_obj(&demo.mesh_path).map_err(StartupError::Obj)?;
         let texture = load_texture(&demo.texture_path).map_err(StartupError::Texture)?;
@@ -96,6 +106,7 @@ impl App {
         camera.yaw = demo.camera_yaw;
         camera.pitch = demo.camera_pitch;
 
+        let (width, height) = extent.dimensions();
         let projection = make_projection(
             90.0,
             height as f32 / width as f32,
@@ -104,11 +115,10 @@ impl App {
         );
 
         let depth_buffer =
-            vec![f32::INFINITY; (width * height) as usize];
+            vec![f32::INFINITY; extent.pixels()];
 
         Ok(Self {
-            width,
-            height,
+            extent,
 
             mesh,
             camera,
@@ -220,23 +230,20 @@ impl App {
         // }
     }
 
-    pub fn render(&mut self, frame: &mut [u8]) {
-        let (texture_width, texture_height) = self.texture.dimensions();
-        reset_screen(frame);
-        self.depth_buffer.fill(f32::INFINITY);
+    pub fn render(&mut self, frame: &mut [u8]) -> Result<(), LayoutError> {
+        let mut target = RenderTarget::new(self.extent, frame, &mut self.depth_buffer)?;
+        let (width, height) = self.texture.dimensions();
+        let texture = TextureView::new(width, height, self.texture.pixels())?;
+        target.clear();
         render_mesh(
-            frame,
-            &mut self.depth_buffer,
+            &mut target,
             &self.mesh,
             self.camera.position,
             self.camera.look_direction(),
             &self.projection,
             &self.world,
-            self.width,
-            self.height,
-            self.texture.pixels(),
-            texture_width,
-            texture_height,
+            texture,
         );
+        Ok(())
     }
 }

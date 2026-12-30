@@ -6,7 +6,10 @@ use crate::math::mat4::{
 };
 use crate::math::vec2::Vec2;
 use crate::math::vec3::Vec3;
-use crate::renderer::{fill_triangle, render_screen, reset_screen, triangle_clip_against_plane};
+use crate::renderer::{
+    Extent, LayoutError, RenderTarget, TextureView, fill_triangle, render_screen,
+    triangle_clip_against_plane,
+};
 use winit::event::DeviceEvent;
 
 fn close(actual: f32, expected: f32) {
@@ -213,7 +216,9 @@ fn obj_loader_maps_one_based_vertex_and_uv_indices() {
 #[test]
 fn clearing_frame_sets_opaque_black() {
     let mut frame = [123; 16];
-    reset_screen(&mut frame);
+    RenderTarget::new(Extent::new(2, 2).unwrap(), &mut frame, &mut [0.0; 4])
+        .unwrap()
+        .clear();
     assert!(frame.chunks_exact(4).all(|p| p == [0, 0, 0, 255]));
 }
 
@@ -233,8 +238,10 @@ fn screen_triangle(z: f32) -> Triangle {
 fn nearer_textured_triangle_wins_in_either_draw_order() {
     for near_first in [false, true] {
         let mut frame = [0; 64];
-        reset_screen(&mut frame);
         let mut depth = [f32::INFINITY; 16];
+        let mut target =
+            RenderTarget::new(Extent::new(4, 4).unwrap(), &mut frame, &mut depth).unwrap();
+        target.clear();
         let near = screen_triangle(0.2);
         let far = screen_triangle(0.8);
         let red = vec![255, 0, 0, 255];
@@ -245,7 +252,7 @@ fn nearer_textured_triangle_wins_in_either_draw_order() {
             [(&far, &blue), (&near, &red)]
         };
         for (tri, texture) in draws {
-            fill_triangle(&mut frame, &mut depth, tri, 4, 4, texture, 1, 1);
+            fill_triangle(&mut target, tri, TextureView::new(1, 1, texture).unwrap());
         }
         assert_eq!(&frame[0..4], &[255, 0, 0, 255]);
         close(depth[0], 0.2);
@@ -258,15 +265,11 @@ fn nearer_textured_triangle_wins_in_either_draw_order() {
 fn degenerate_triangle_leaves_frame_and_depth_untouched() {
     let mut frame = [17; 64];
     let mut depth = [f32::INFINITY; 16];
+    let mut target = RenderTarget::new(Extent::new(4, 4).unwrap(), &mut frame, &mut depth).unwrap();
     fill_triangle(
-        &mut frame,
-        &mut depth,
+        &mut target,
         &Triangle::default(),
-        4,
-        4,
-        &vec![255; 4],
-        1,
-        1,
+        TextureView::new(1, 1, &[255; 4]).unwrap(),
     );
     assert_eq!(frame, [17; 64]);
     assert!(depth.iter().all(|d| d.is_infinite()));
@@ -293,9 +296,10 @@ fn full_pipeline_draws_visible_geometry_and_resets_next_frame() {
         if !visible {
             mesh.tris.clear();
         }
+        let mut target =
+            RenderTarget::new(Extent::new(16, 16).unwrap(), &mut frame, &mut depth).unwrap();
         render_screen(
-            &mut frame,
-            &mut depth,
+            &mut target,
             &mesh,
             Vec3::default(),
             Vec3 {
@@ -306,11 +310,7 @@ fn full_pipeline_draws_visible_geometry_and_resets_next_frame() {
             },
             &projection,
             0.0,
-            16,
-            16,
-            &texture,
-            1,
-            1,
+            TextureView::new(1, 1, &texture).unwrap(),
         );
         if visible {
             assert!(frame.chunks_exact(4).any(|p| p == [100, 150, 200, 255]));
@@ -420,22 +420,18 @@ fn reference_pose_shows_orientation_and_foreground_occlusion() {
         .unwrap()
         .to_rgba8();
     let mut frame = vec![0; 800 * 600 * 4];
-    reset_screen(&mut frame);
     let mut depth = vec![f32::INFINITY; 800 * 600];
     let projection = make_projection(90.0, 600.0 / 800.0, 0.1, 1000.0);
+    let mut target = RenderTarget::new(Extent::default(), &mut frame, &mut depth).unwrap();
+    target.clear();
     crate::renderer::renderer::render_mesh(
-        &mut frame,
-        &mut depth,
+        &mut target,
         &mesh,
         Vec3::new(0.0, 1.7, 0.0),
         Vec3::new(0.0, 0.0, 1.0),
         &projection,
         &identity(),
-        800,
-        600,
-        texture.as_raw(),
-        32,
-        32,
+        TextureView::new(32, 32, texture.as_raw()).unwrap(),
     );
     for (x, y, expected) in [
         (300, 230, [220, 50, 50, 255]),
@@ -966,11 +962,11 @@ fn startup_reference_from_temporary_bundle_renders_the_agreed_pose() {
         std::fs::copy(reference_path(name), assets.join(name)).unwrap();
     }
     let config = crate::app::DemoConfig::reference(&temp.0);
-    let mut app = crate::app::App::new(800, 600, &config).unwrap();
+    let mut app = crate::app::App::new(Extent::default(), &config).unwrap();
     // Assets are owned, not lazily read while rendering.
     std::fs::remove_dir_all(&assets).unwrap();
     let mut frame = vec![123; 800 * 600 * 4];
-    app.render(&mut frame);
+    app.render(&mut frame).unwrap();
     for (x, y, expected) in [
         (300, 230, [220, 50, 50, 255]),
         (500, 230, [50, 200, 80, 255]),
@@ -985,7 +981,7 @@ fn startup_reference_from_temporary_bundle_renders_the_agreed_pose() {
     let offset = (340 * 800 + 400) * 4;
     assert_eq!(&frame[offset..offset + 4], &[220, 50, 50, 255]);
     let first = frame.clone();
-    app.render(&mut frame);
+    app.render(&mut frame).unwrap();
     assert_eq!(frame, first);
 }
 
@@ -1008,7 +1004,7 @@ fn startup_rejects_bad_resources_atomically_with_path_cause_and_remedy() {
         if case == "corrupt PNG" {
             std::fs::write(&config.texture_path, b"not a PNG").unwrap();
         }
-        let error = match App::new(800, 600, &config) {
+        let error = match App::new(Extent::default(), &config) {
             Ok(_) => panic!("{case} published a usable App"),
             Err(error) => error,
         };
@@ -1033,5 +1029,118 @@ fn startup_rejects_bad_resources_atomically_with_path_cause_and_remedy() {
     }
     // A corrected second resource permits a fresh, complete construction.
     std::fs::copy(reference_path("orientation.png"), &config.texture_path).unwrap();
-    assert!(App::new(800, 600, &config).is_ok());
+    assert!(App::new(Extent::default(), &config).is_ok());
+}
+
+#[test]
+fn ce007_extent_counts_and_invalid_dimensions() {
+    assert_eq!(Extent::default().dimensions(), (800, 600));
+    assert_eq!(Extent::new(3, 2).unwrap().pixels(), 6);
+    for (w, h, error) in [
+        (0, 1, LayoutError::ZeroExtent),
+        (1, 0, LayoutError::ZeroExtent),
+        (0, 0, LayoutError::ZeroExtent),
+        (u32::MAX, u32::MAX, LayoutError::Overflow),
+        (1 << 31, 1 << 30, LayoutError::Overflow),
+    ] {
+        assert_eq!(Extent::new(w, h).unwrap_err(), error);
+        assert_eq!(TextureView::new(w, h, &[]).err(), Some(error));
+    }
+}
+
+#[test]
+fn ce007_wrong_lengths_fail_before_mutation() {
+    let extent = Extent::new(2, 1).unwrap();
+    for (f, d, error) in [
+        (7, 2, LayoutError::FrameLength),
+        (9, 2, LayoutError::FrameLength),
+        (8, 1, LayoutError::DepthLength),
+        (8, 3, LayoutError::DepthLength),
+    ] {
+        let mut frame = [17; 9];
+        let mut depth = [1.5; 3];
+        assert_eq!(
+            RenderTarget::new(extent, &mut frame[..f], &mut depth[..d]).err(),
+            Some(error)
+        );
+        assert_eq!(frame, [17; 9]);
+        assert_eq!(depth, [1.5; 3]);
+    }
+    for len in [7, 9] {
+        assert_eq!(
+            TextureView::new(2, 1, &[0; 9][..len]).err(),
+            Some(LayoutError::TextureLength)
+        );
+    }
+    let mut app = crate::app::App::new(extent, &crate::app::DemoConfig::reference(".")).unwrap();
+    let mut frame = [11; 9];
+    assert_eq!(app.render(&mut frame), Err(LayoutError::FrameLength));
+    assert_eq!(frame, [11; 9]);
+}
+
+#[test]
+fn ce007_guarded_clear_and_draw() {
+    for (w, h) in [(1, 1), (2, 2), (3, 1)] {
+        let extent = Extent::new(w, h).unwrap();
+        let n = extent.pixels();
+        let mut frame = vec![19; 4 * n + 2];
+        let mut depth = vec![-2.0; n + 2];
+        let texture = [99, 9, 8, 7, 6, 99];
+        let mut target =
+            RenderTarget::new(extent, &mut frame[1..=4 * n], &mut depth[1..=n]).unwrap();
+        target.clear();
+        fill_triangle(
+            &mut target,
+            &screen_triangle(0.25),
+            TextureView::new(1, 1, &texture[1..5]).unwrap(),
+        );
+        assert_eq!((frame[0], frame[4 * n + 1]), (19, 19));
+        assert_eq!((depth[0], depth[n + 1]), (-2.0, -2.0));
+        assert!(
+            frame[1..=4 * n]
+                .chunks_exact(4)
+                .all(|p| p == [9, 8, 7, 255])
+        );
+        assert_eq!(depth[1..=n], vec![0.25; n]);
+    }
+}
+
+#[test]
+fn ce007_invalid_attributes_cannot_reserve_depth() {
+    for invalid in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.0, -1.0] {
+        let mut frame = [17; 4];
+        let mut depth = [1.0];
+        let mut target =
+            RenderTarget::new(Extent::new(1, 1).unwrap(), &mut frame, &mut depth).unwrap();
+        let texture = TextureView::new(1, 1, &[255; 4]).unwrap();
+        let mut tri = screen_triangle(0.25);
+        tri.uv[0].w = invalid;
+        fill_triangle(&mut target, &tri, texture);
+        if !invalid.is_finite() {
+            let mut tri = screen_triangle(0.25);
+            tri.uv[1].v = invalid;
+            fill_triangle(&mut target, &tri, texture);
+            fill_triangle(&mut target, &screen_triangle(invalid), texture);
+        }
+        assert_eq!(frame, [17; 4]);
+        assert_eq!(depth, [1.0]);
+    }
+}
+
+#[test]
+fn ce007_startup_rejects_nonfinite_transforms() {
+    use crate::app::{App, DemoConfig, StartupError};
+    for case in 0..4 {
+        let mut demo = DemoConfig::reference(".");
+        match case {
+            0 => demo.camera_position.x = f32::INFINITY,
+            1 => demo.camera_pitch = f32::NAN,
+            2 => demo.camera_yaw = f32::NEG_INFINITY,
+            _ => demo.world.set(3, 2, f32::NAN),
+        }
+        assert!(matches!(
+            App::new(Extent::default(), &demo),
+            Err(StartupError::NonfiniteTransform)
+        ));
+    }
 }
