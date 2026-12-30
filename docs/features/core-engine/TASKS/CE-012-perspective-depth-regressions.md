@@ -2,7 +2,7 @@
 
 Milestone: M2. Gate: G1. Traceability: FR-02.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Implemented and headless verified. See [perspective and depth evidence](../EVIDENCE/ce-012-perspective-depth.md) for review, mutation checks and limits.
 
 Dependencies: [CE-009](CE-009-explicit-placement-and-math.md), [CE-010](CE-010-viewport-edge-coverage.md), [CE-011](CE-011-far-plane-policy.md)
 
