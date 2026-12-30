@@ -1766,3 +1766,85 @@ mod ce015 {
         inactive(&mut app);
     }
 }
+
+mod ce010 {
+    use super::*;
+
+    const COLOR: [u8; 4] = [78, 123, 210, 255];
+
+    // Approximate NDC coordinates at 90 degrees. The world transform places
+    // these local vertices at z=2, so the full projection and clip path runs.
+    fn guarded_draw(width: u32, height: u32, vertices: [(f32, f32); 3]) -> Vec<bool> {
+        let extent = Extent::new(width, height).unwrap();
+        let aspect = extent.height_over_width();
+        let mesh = Mesh {
+            tris: vec![Triangle {
+                p: vertices.map(|(x, y)| Vec3::point(2.0 * x / aspect, 2.0 * y, 0.0)),
+                ..Triangle::default()
+            }],
+        };
+        let n = extent.pixels();
+        let mut frame = vec![41; n * 4 + 8];
+        let mut depth = vec![-13.0; n + 2];
+        let mut target =
+            RenderTarget::new(extent, &mut frame[4..4 + n * 4], &mut depth[1..=n]).unwrap();
+        target.clear();
+        render_mesh(
+            &mut target,
+            &mesh,
+            Vec3::default(),
+            Vec3::direction(0.0, 0.0, 1.0),
+            &Projection::new(90.0, aspect, 1.0, 4.0).unwrap(),
+            &translation(0.0, 0.0, 2.0),
+            TextureView::new(1, 1, &COLOR).unwrap(),
+        );
+        assert_eq!(&frame[..4], &[41; 4]);
+        assert_eq!(&frame[4 + n * 4..], &[41; 4]);
+        assert_eq!((depth[0], depth[n + 1]), (-13.0, -13.0));
+        frame[4..4 + n * 4]
+            .chunks_exact(4)
+            .zip(&depth[1..=n])
+            .map(|(pixel, &z)| {
+                if pixel == COLOR {
+                    close(z, 2.0 / 3.0);
+                    true
+                } else {
+                    assert_eq!(pixel, [0, 0, 0, 255]);
+                    assert_eq!(z, f32::INFINITY);
+                    false
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn ce010_covering_triangle_reaches_every_last_row_and_column_sample() {
+        for (w, h) in [(7, 5), (1, 1), (1, 4), (3, 1), (2, 2)] {
+            let pixels = guarded_draw(w, h, [(-5.0, -3.0), (0.0, 4.0), (5.0, -3.0)]);
+            assert!(pixels.iter().all(|&p| p), "{w}x{h} coverage: {pixels:?}");
+        }
+    }
+
+    #[test]
+    fn ce010_each_edge_crossing_reaches_only_its_own_boundary() {
+        let mut vertices = [(2.0, 0.0), (0.0, -0.75), (0.0, 0.75)];
+        let samples = [(7, 4), (4, 0), (0, 4), (4, 7)];
+        for expected in samples {
+            let pixels = guarded_draw(8, 8, vertices);
+            for (x, y) in samples {
+                assert_eq!(
+                    pixels[8 * y + x],
+                    (x, y) == expected,
+                    "crossing {expected:?} at ({x},{y})"
+                );
+            }
+            vertices = vertices.map(|(x, y)| (-y, x));
+        }
+    }
+
+    #[test]
+    fn ce010_degenerate_edge_crossing_leaves_small_target_clear() {
+        let pixels = guarded_draw(2, 3, [(-2.0, 0.0), (0.0, 0.0), (2.0, 0.0)]);
+        assert!(pixels.iter().all(|&p| !p));
+    }
+}

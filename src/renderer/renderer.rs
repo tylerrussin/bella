@@ -213,6 +213,7 @@ pub fn render_mesh(
         list_triangles.push_back(tri_to_raster.clone());
         let mut n_new_triangles = 1;
 
+        // Clip at the outer edges. Pixel centers end at width/height minus 0.5.
         for p in 0..4 {
             let mut n_tris_to_add;
 
@@ -229,7 +230,7 @@ pub fn render_mesh(
                         &mut rest[0],
                     ),
                     1 => triangle_clip_against_plane(
-                        Vec3::new(0.0, (height - 1) as f32, 0.0),
+                        Vec3::new(0.0, height as f32, 0.0),
                         Vec3::new(0.0, -1.0, 0.0),
                         &test,
                         &mut first[0],
@@ -243,7 +244,7 @@ pub fn render_mesh(
                         &mut rest[0],
                     ),
                     3 => triangle_clip_against_plane(
-                        Vec3::new((width - 1) as f32, 0.0, 0.0),
+                        Vec3::new(width as f32, 0.0, 0.0),
                         Vec3::new(-1.0, 0.0, 0.0),
                         &test,
                         &mut first[0],

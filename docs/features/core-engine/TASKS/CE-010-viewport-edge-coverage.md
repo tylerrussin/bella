@@ -2,7 +2,7 @@
 
 Milestone: M2. Gate: G1. Traceability: FR-02.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Implemented and headless verified. [Viewport evidence](../EVIDENCE/ce-010-viewport.md) awaits integration review.
 
 Dependencies: [CE-007](CE-007-render-buffer-contracts.md), [CE-008](CE-008-shared-projection-config.md)
 
