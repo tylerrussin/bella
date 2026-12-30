@@ -320,8 +320,9 @@ Acceptance criteria:
   supported, recovery, and timing extremes. A native walkthrough confirms that
   visible surfaces and player contact agree.
 
-No collision shape, physics library, integration method, timestep model, gravity
-constant, fall threshold, or respawn rule is selected by this document.
+The owner-selected shape, timing, contact, gravity and recovery envelope is
+recorded in [WALKING-CONTRACT.md](WALKING-CONTRACT.md). This agreement does not
+implement walking or pass G2/G3 readiness.
 
 ## Edge cases and required handling
 
@@ -368,7 +369,7 @@ constant, fall threshold, or respawn rule is selected by this document.
 reference assets, inclusive near/far clipping and the clarified lifecycle policy.
 Internal extent defaults to 800×600 through one central setting, independent of
 window size; recoverable presentation errors use bounded handling. These are
-selected future contracts, not delivered runtime behavior. Q5 is resolved by the [approved release protocol](EVIDENCE/performance-protocol.md); Q6/Q7 are resolved by the [raised-terrain contract](WORLD-CONTRACT.md); Q8 is resolved by the [editor boundary](EDITOR-INTEGRATION.md); Q9/Q10 remain open.
+selected future contracts, not delivered runtime behavior. Q5 is resolved by the [approved release protocol](EVIDENCE/performance-protocol.md); Q6/Q7 are resolved by the [raised-terrain contract](WORLD-CONTRACT.md); Q8 is resolved by the [editor boundary](EDITOR-INTEGRATION.md); Q9/Q10 and conditional G3 scope are resolved by the [walking contract](WALKING-CONTRACT.md); all readiness gates remain open.
 
 | ID | Decision needed | Required before |
 | --- | --- | --- |
@@ -380,8 +381,8 @@ selected future contracts, not delivered runtime behavior. Q5 is resolved by the
 | Q6 — resolved | Independently raised floors, one per cell, 0.5 m steps and solid terrain; explicit 2.5 m blocks. See WORLD-CONTRACT.md. | G2 implementation and evidence |
 | Q7 — resolved | Stable material keys, exposed floor feet/yaw spawn, invalid drafts excluded from preview, atomic replacement. See WORLD-CONTRACT.md. | G2 implementation and evidence |
 | Q8 — resolved | Owner approved separate editor tools/undo, preview transitions and persistence/dirty-state specification in EDITOR-INTEGRATION.md. | Separate editor feature implementation |
-| Q9 | What player dimensions, speed/acceleration, diagonal/contact behavior, and jump scope are intended? | G3 implementation of dependent behavior |
-| Q10 | What triggers recovery after falling, where does the player return, and what happens if that location is invalid? | G3 implementation of recovery |
+| Q9 — resolved | Owner approved conditional walking scope and bounded movement/contact/timing/gravity contract. See WALKING-CONTRACT.md. | G3 implementation after G2 acceptance |
+| Q10 — resolved | Owner approved revalidated-spawn recovery at feet Y≤−12 and invalid-destination return. See WALKING-CONTRACT.md. | G3 implementation after G2 acceptance |
 
 Unresolved decisions block only the requirements that depend on them. Record
 answers and revise acceptance criteria before implementation; defaults in source

@@ -33,3 +33,7 @@ was performed during these integrations. CE-006's limitations remain in force.
 | `765eebd` CE-015 | Full script passed 58 tests. Reviewed actual backend detection, safe Wayland capability probe, narrow existing-version dependency, fake effect ordering, release failure, stale capture actions and input reset. Native effect results remain unverified. |
 | `4684974` CE-010 | Full script passed 61 tests. Original bounds failed two focused cases; corrected bounds cover final row/column and guarded small targets. Preserved all CE-015 regressions during test append conflict resolution. |
 | `e2bc8a4` CE-025 | Full script passed 61 tests. Reviewed source reachability, coordinate and binding traces against agreed contracts. Prototypes stay inactive, compilation/usability explicitly unverified. |
+
+| `0c1e169` CE-031 | Full script passed 61 tests; reviewed owner-approved conditional walking limits and tabletop cases. No gameplay or G2 acceptance. |
+| `8bc7f0d` CE-011 | Full script passed 64 tests; reviewed both inclusive planes, all near/far split outputs, winding and UV swaps. Native appearance untested. |
+| `cbf8b03` CE-016 | Full script passed 68 tests; preserved clipping tests while appending host regressions. Independent static review found no blocking defects; shader was Naga-validated by implementation worker. GPU/native events remain unobserved. |

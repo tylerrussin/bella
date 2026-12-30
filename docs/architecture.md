@@ -88,8 +88,9 @@ flowchart LR
     Mesh --> World[Explicit App world matrix (reference identity)]
     World --> Cull[World face normal and backface test]
     Cull --> View[Camera rigid inverse]
-    View --> Near[Near clip: z at least 0.1]
-    Near --> Project[Projection and perspective divide]
+    View --> Near[Inclusive configured near clip]
+    Near --> Far[Inclusive configured far clip for every output]
+    Far --> Project[Projection and perspective divide]
     Project --> Screen[Y flip and viewport mapping]
     Screen --> Clip[Four screen-edge clipping passes]
     Clip --> Raster[Pixel-center barycentric coverage]
@@ -104,8 +105,9 @@ App clears buffers once and calls `render_mesh` with its configured world matrix
 for local meshes; theta is radians. Reference placement stays identity. App
 clears frame/depth once and multiple mesh draws share retained depth.
 
-Backfaces are rejected before view-space transformation. Near clipping can split
-one input into two. Projected triangles accumulate in a temporary vector; each
+Backfaces are rejected before view-space transformation. Near and far clipping can produce up to four outputs before projection.
+Both planes interpolate ordinary UVs before perspective preparation and preserve
+paired winding/attributes; signed distance >=0 is inside. Projected triangles accumulate in a temporary vector; each
 then passes through four framebuffer planes using a temporary deque. There is
 no sort despite `avg_z` and a sorting comment. The final raster stage scans each
 clamped bounding box in row order and tests barycentric weights at `(x+0.5,y+0.5)`.
@@ -174,7 +176,8 @@ y_screen = (-y_clip/w_clip + 1) * height/2
 and 0<near<far, finite matrix scales and reciprocal near, and endpoint depths
 within 1e-5. App derives height/width from its internal Extent; invalid projection
 returns StartupError::InvalidProjection. Near clipping reads the same validated
-plane as the matrix. There is no active far clip yet (CE-011). Division of `Vec3` preserves its previous w; saved w/UV attributes carry
+plane as the matrix. Every near output is clipped against the configured inclusive far plane before
+projection. No fragment-depth cutoff or clamp substitutes for geometric clipping. Division of `Vec3` preserves its previous w; saved w/UV attributes carry
 the perspective information through the remaining pipeline.
 
 ## Attributes, depth, and buffers
@@ -190,7 +193,8 @@ v = sum(bi * vi_over_w) / sum(bi * reciprocal_wi)
 ```
 
 Smaller depth wins; equal depth retains the first write. Depth initializes to
-infinity, so values >1 can pass. Framebuffer layout is tightly packed RGBA8,
+infinity. Geometric near/far clipping bounds the supported view region; small
+f32 endpoint rounding may remain, without an artificial depth cutoff. Framebuffer layout is tightly packed RGBA8,
 `(y*width+x)*4`. Depth layout is one f32 at `y*width+x`. Textures are decoded RGBA8
 with row-major sampling; RGB is used and output alpha is forced to 255.
 
@@ -276,7 +280,14 @@ cannot be verified; connection/registry query is synchronous and may add latency
 Advertised support does not prove observed edge-free motion. Release failure shows
 the pointer and exits unsuccessfully; explicit exit best-effort releases. Native
 capture/fallback/edge traversal remain CE-022 checks.
-resize/DPI/minimize policy remains CE-016.
+`SurfaceState` uses actual physical creation, resize and DPI recommendations
+without resizing internal buffers. Zero size, explicit suspension and reported
+minimization clear/release input, skip updates/redraw/presentation and wait. Restore
+reconfigures only nonzero size, resets time and requires fresh capture. Presentation
+uses `pixels::render_with`, nearest sampling and a centered fitted viewport with
+black bars, including fractional downscaling. Fit rounds to physical pixels,
+placing an odd residual in the bottom/right bar. Wayland cannot report minimize
+through locked winit; actual minimize events and GPU output remain native checks.
 
 The limited OBJ loader separates `load_obj(path)` filesystem opening from
 `loader::obj::parse_obj(reader, path)` parsing. Both return `Result<Mesh, ObjError>`;

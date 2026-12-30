@@ -194,3 +194,17 @@ explicit validated/captured preview entry, return on Escape/focus loss/minimize,
 versioned local save/open, atomic same-directory replacement and Save/Discard/Cancel
 for unsaved changes. No UI, file encoding or editor runtime is implemented here.
 CE-024 is complete as a specification. Q9/Q10 and conditional G3 scope remain open.
+
+## Q9/Q10 conditional walking — owner agreement
+
+On 2026-12-30 the owner approved conditional G3 scope/movement, timing/contact/
+gravity, and fall recovery/mode behavior in three structured replies.
+[WALKING-CONTRACT.md](WALKING-CONTRACT.md) records the complete bounded envelope:
+0.6×0.6×1.8 m body, eye 1.6 m, 4 m/s normalized immediate movement including
+air steering, sliding and tied-corner stop, no jumping/steps/slopes; 120 Hz,
+eight ticks maximum with excess whole ticks discarded, swept horizontal then
+vertical motion, four horizontal contacts, 0.0001 m tolerance; gravity 20 m/s²,
+24 m/s fall cap; recovery at feet Y≤−12 to revalidated current spawn, reset
+state and retained capture, or inactive authoring on invalid destination.
+CE-031 is a completed decision contract. G3 implementation still requires G2
+owner acceptance in CE-030; scope approval is not gate acceptance.
