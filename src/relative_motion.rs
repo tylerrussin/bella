@@ -95,17 +95,22 @@ pub(crate) fn has_relative_pointer(globals: &[(u32, String, u32)]) -> bool {
 }
 
 pub(crate) fn check_wayland_motion() -> Result<(), String> {
-    let executable = std::env::current_exe()
-        .map_err(|error| format!("could not locate the Wayland relative motion probe: {error}"))?;
-    let child = Command::new(executable)
+    let child = probe_command()
         .arg(PROBE_FLAG)
-        .env_remove("WAYLAND_SOCKET")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
         .spawn()
         .map_err(|error| format!("could not launch the Wayland relative motion probe: {error}"))?;
     wait_for_probe(child, PROBE_TIMEOUT)
+}
+
+fn probe_command() -> Command {
+    // Resolve the kernel link at exec so recapture uses the running image after an update.
+    let mut command = Command::new("/proc/self/exe");
+    command
+        .env_remove("WAYLAND_SOCKET")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    command
 }
 
 fn poll_exit(child: &mut Child, timeout: Duration) -> io::Result<Option<ExitStatus>> {
@@ -148,10 +153,12 @@ fn wait_for_probe(mut child: Child, timeout: Duration) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::io::Read;
     use std::os::fd::OwnedFd;
     use std::os::unix::net::UnixStream;
     use std::os::unix::process::ExitStatusExt;
+    use std::path::PathBuf;
 
     #[test]
     fn ce015_wayland_probe_accepts_only_explicit_support() {
@@ -181,20 +188,42 @@ mod tests {
     }
 
     const BLOCK_CHILD_ENV: &str = "BELLA_CE015_TEST_BLOCK_CHILD";
+    const UNLINK_CHILD_ENV: &str = "BELLA_CE015_TEST_UNLINK_CHILD";
+    const CONFIRM_REEXEC_ENV: &str = "BELLA_CE015_TEST_CONFIRM_REEXEC";
+    const FIXTURE_ARGS: [&str; 2] = [
+        "--exact",
+        "relative_motion::tests::ce015_wayland_probe_child_fixture",
+    ];
+
+    #[test]
+    fn ce015_wayland_probe_reuses_unlinked_running_image() {
+        let running = std::env::current_exe().unwrap();
+        // Use a second name for the test executable on the same filesystem.
+        let alias = running.with_file_name(format!("bella-ce015-probe-{}", std::process::id()));
+        fs::hard_link(&running, &alias).unwrap();
+        let child = Command::new(&alias)
+            .args(FIXTURE_ARGS)
+            .env(UNLINK_CHILD_ENV, &alias)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        let result = child
+            .map_err(|error| error.to_string())
+            .and_then(|child| wait_for_probe(child, Duration::from_secs(5)));
+        let cleanup = fs::remove_file(&alias);
+        result.unwrap();
+        assert_eq!(cleanup.unwrap_err().kind(), io::ErrorKind::NotFound);
+    }
 
     #[test]
     fn ce015_wayland_probe_timeout_terminates_blocked_child() {
         let (mut parent, child_input) = UnixStream::pair().unwrap();
         let child_input = OwnedFd::from(child_input);
-        let child = Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "relative_motion::tests::ce015_wayland_probe_child_fixture",
-            ])
+        let child = probe_command()
+            .args(FIXTURE_ARGS)
             .env(BLOCK_CHILD_ENV, "1")
             .stdin(child_input)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
             .spawn()
             .unwrap();
         assert!(
@@ -217,6 +246,22 @@ mod tests {
 
     #[test]
     fn ce015_wayland_probe_child_fixture() {
+        if let Some(alias) = std::env::var_os(UNLINK_CHILD_ENV) {
+            let alias = PathBuf::from(alias);
+            assert_eq!(std::env::current_exe().unwrap(), alias);
+            fs::remove_file(alias).unwrap();
+            let child = probe_command()
+                .args(FIXTURE_ARGS)
+                .env_remove(UNLINK_CHILD_ENV)
+                .env(CONFIRM_REEXEC_ENV, "1")
+                .spawn()
+                .unwrap();
+            wait_for_probe(child, Duration::from_secs(3)).unwrap();
+            ProbeExit::Supported.exit();
+        }
+        if std::env::var_os(CONFIRM_REEXEC_ENV).is_some() {
+            ProbeExit::Supported.exit();
+        }
         if std::env::var_os(BLOCK_CHILD_ENV).is_some() {
             io::copy(&mut io::stdin(), &mut io::sink()).unwrap();
         }
