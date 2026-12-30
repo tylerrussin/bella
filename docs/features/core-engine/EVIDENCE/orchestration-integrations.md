@@ -22,3 +22,6 @@ was performed during these integrations. CE-006's limitations remain in force.
 | `485d9a1` CE-023 agreed contract | 41 tests and full script passed; reviewed all owner replies, terrain interval subtraction, floor/base validation and raised fixture. No render or gameplay claim. |
 | `77032d3` CE-008 | 44 tests and full script passed; reviewed numerical validation and configured near path; defaults preserved, far behavior deferred. |
 | `be35d03` CE-014 | 49 tests and full script passed; preserved both CE-008 and CE-014 test additions while resolving append conflict. Reviewed focus state, capture acknowledgement seam, release quarantine and always-available exit. Native observation deferred to CE-022. |
+
+| `c3ec1c7` CE-009 | 52 tests and full script passed; independent expanded transform equivalence, identity depth and shared multi-draw depth reviewed. Native visual comparison unavailable. |
+| `9d3372a` CE-024 | 52 tests and full script passed; owner approved Q8 tools, preview and file/dirty rules. Ten tabletop scenarios reviewed; no editor implementation claim. |

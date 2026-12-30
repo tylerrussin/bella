@@ -14,7 +14,7 @@ all-target check and debug build), retaining existing warnings. The four helper
 tests passed, and invoking it in the real dirty tree refused without creating a
 worker. No native run, performance measurement or gate review was performed.
 
-## Current readiness and repository assessment
+## Historical readiness and repository assessment before orchestration
 
 - CE-001–005 report complete with evidence. CE-006 reports implemented and
   verified within scope, with native visual/lifecycle limitations; consult its
@@ -162,7 +162,7 @@ use a separate clean local checkout; the original checkout is preserved.
 | [CE-006](TASKS/CE-006-atomic-reference-startup.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-006-startup.md); baseline 32 tests pass; native visual/lifecycle unverified | Retain evidence; G1 review pending |
 | [CE-007](TASKS/CE-007-render-buffer-contracts.md) | complete | render / `.worktrees/CE-007` / `agent/CE-007` / `gpt-6.3-astra` / `low` | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` | — | `d842495`; [evidence](EVIDENCE/ce-007-render-buffers.md); integrated 37 tests pass; native not required for storage | CE-008 ready |
 | [CE-008](TASKS/CE-008-shared-projection-config.md) | complete | render / `.worktrees/CE-008` / `agent/CE-008` / `gpt-6.3-astra` / `low` | `bcc4d34247da78a1ed928ce62966d965ff17ad08` | CE-007 verified and integrated | `77032d3`; [evidence](EVIDENCE/ce-008-projection.md); integrated 44 tests pass; native untested | CE-009 ready; CE-010/011 serialize afterward |
-| [CE-009](TASKS/CE-009-explicit-placement-and-math.md) | in progress | render / `.worktrees/CE-009` / `agent/CE-009` / `gpt-6.3-astra` / `low` | `2a1a5bbf5c537587725e5c9aa8ebc2f7e9e9bd9d` | CE-007/008 reviewed, verified and integrated | Not implemented / not verified | Own renderer placement API, DemoConfig placement helper, math/tests; no host lifecycle edits |
+| [CE-009](TASKS/CE-009-explicit-placement-and-math.md) | complete | render / `.worktrees/CE-009` / `agent/CE-009` / `gpt-6.3-astra` / `low` | `2a1a5bbf5c537587725e5c9aa8ebc2f7e9e9bd9d` | CE-007/008 reviewed, verified and integrated | `c3ec1c7`; [evidence](EVIDENCE/ce-009-placement.md); integrated52 tests pass; native visual unavailable | CE-010 next |
 | [CE-010](TASKS/CE-010-viewport-edge-coverage.md) | ready | Unassigned / — / — / — / — | — | CE-007/008 satisfied; serialize after CE-009 | Not implemented / not verified | Wait for rendering lane |
 | [CE-011](TASKS/CE-011-far-plane-policy.md) | ready | Unassigned / — / — / — / — | — | CE-002/008 satisfied; serialize after CE-010 | Not implemented / not verified | Wait for rendering lane |
 | [CE-012](TASKS/CE-012-perspective-depth-regressions.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-009, CE-010, CE-011 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
@@ -177,14 +177,14 @@ use a separate clean local checkout; the original checkout is preserved.
 | [CE-021](TASKS/CE-021-release-baseline-evidence.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-006, CE-012, CE-017, CE-018, CE-019, CE-020 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-022](TASKS/CE-022-g1-readiness-review.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-006, CE-007, CE-008, CE-009, CE-010, CE-011, CE-012, CE-013, CE-014, CE-015, CE-016, CE-017, CE-021 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-023](TASKS/CE-023-world-contract-decisions.md) | complete | specification / `.worktrees/CE-023` / `agent/CE-023` / `gpt-6.3-astra` / `low` | `bcc4d34247da78a1ed928ce62966d965ff17ad08` | Q6 raised floors option A and Q7 rules owner approved in latest structured reply | `485d9a1`; [evidence](EVIDENCE/ce-023-world-contract.md); integrated41 tests pass; owner Q6/Q7 approved | CE-024 ready |
-| [CE-024](TASKS/CE-024-editor-integration-specification.md) | in progress | specification / `.worktrees/CE-024` / `agent/CE-024` / `gpt-6.3-astra` / `low` | `2a1a5bbf5c537587725e5c9aa8ebc2f7e9e9bd9d` | CE-023 approved and verified; Q8 decision needed | Not implemented / not verified | Own EDITOR-INTEGRATION proposal/task/evidence; Q8 owner agreement needed |
-| [CE-025](TASKS/CE-025-prototype-reuse-assessment.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-023, CE-024 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-024](TASKS/CE-024-editor-integration-specification.md) | complete | specification / `.worktrees/CE-024` / `agent/CE-024` / `gpt-6.3-astra` / `low` | `2a1a5bbf5c537587725e5c9aa8ebc2f7e9e9bd9d` | CE-023 approved and verified; Q8 decision needed | `9d3372a`; [evidence](EVIDENCE/ce-024-editor-contract.md); integrated52 tests pass; owner Q8 approved | CE-025 and CE-031 ready |
+| [CE-025](TASKS/CE-025-prototype-reuse-assessment.md) | ready | Unassigned / — / — / — / — | — | CE-023/024 agreed, reviewed and integrated | Not implemented / not verified | Dispatch selective prototype assessment |
 | [CE-026](TASKS/CE-026-stable-material-batches.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-022, CE-023, CE-025 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-027](TASKS/CE-027-validated-level-value.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-022, CE-023, CE-026 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-028](TASKS/CE-028-world-render-conversion.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-009, CE-026, CE-027 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-029](TASKS/CE-029-coherent-world-replacement.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-013, CE-014, CE-027, CE-028 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-030](TASKS/CE-030-g2-readiness-review.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-022, CE-023, CE-024, CE-025, CE-026, CE-027, CE-028, CE-029 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-031](TASKS/CE-031-walking-behavior-decisions.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-023, CE-024 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-031](TASKS/CE-031-walking-behavior-decisions.md) | ready | Unassigned / — / — / — / — | — | CE-023/024 satisfied; Q9/Q10 and G3 scope unapproved | Not implemented / not verified | Prepare decisions after CE-025 in spec lane |
 | [CE-032](TASKS/CE-032-bounded-simulation-clock.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-030, CE-031 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-033](TASKS/CE-033-player-state-and-intent.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-030, CE-031, CE-032 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-034](TASKS/CE-034-world-contact-queries.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-027, CE-029, CE-030, CE-031 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
@@ -205,4 +205,4 @@ for a Linux-only direct reference to already locked wayland-client 0.29.5 with
 `dlopen`; no upgrade. Actual Wayland backend may acknowledge capture without
 relative-pointer protocol support. Check capability before capture/activation;
 probe failure stays inactive. Real continuous motion remains CE-022 native work.
-Q8 tools, preview transitions and persistence proposals sent to owner; pending.
+Q8 tools, preview transitions and persistence proposals approved by owner on 2026-12-30.

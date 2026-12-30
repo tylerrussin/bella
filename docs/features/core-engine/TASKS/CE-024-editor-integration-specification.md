@@ -2,7 +2,7 @@
 
 Milestone: M5. Gate: G2. Traceability: FR-08; Q8.
 
-Status: Awaiting owner review of the [editor proposal](../EDITOR-INTEGRATION.md). Q8 blocks completion and dependent tasks.
+Status: Complete — owner approved all three Q8 proposals on 2026-12-30; see [editor specification](../EDITOR-INTEGRATION.md) and [integration evidence](../EVIDENCE/ce-024-editor-contract.md). No editor implementation or gate acceptance.
 
 Dependencies: [CE-023](CE-023-world-contract-decisions.md)
 

@@ -26,7 +26,7 @@ flowchart TD
     Window --> Update[MainEventsCleared: App::update]
     Update --> Redraw[request_redraw]
     Redraw --> Render[RedrawRequested: App::render]
-    Render --> CPU[render_screen / render_mesh / fill_triangle]
+    Render --> CPU[render_mesh / fill_triangle]
     CPU --> Pixels
 ```
 
@@ -99,9 +99,10 @@ flowchart LR
 ```
 
 App clears buffers once and calls `render_mesh` with its configured world matrix
-(identity for the reference). The legacy `render_screen` wrapper still builds
-the old rotation/+16 Z transform for regression tests; CE-009 owns the broader
-placement extraction and math work.
+(identity for the reference). Every render entry receives explicit placement. The optional
+`DemoConfig::legacy_world(theta)` constructs Rx(theta) * Rz(theta/2) * T(0,0,16)
+for local meshes; theta is radians. Reference placement stays identity. App
+clears frame/depth once and multiple mesh draws share retained depth.
 
 Backfaces are rejected before view-space transformation. Near clipping can split
 one input into two. Projected triangles accumulate in a temporary vector; each
@@ -122,7 +123,7 @@ Sources: [vectors](../src/math/vec3.rs), [matrices](../src/math/mat4.rs),
 | --- | --- |
 | Camera zero pose | Right +X, up +Y, look +Z |
 | World units | No global physical-unit definition; speed 5 units/s, camera start eye y=1.7 |
-| Vector storage | `Vec3 { x,y,z,w }`, four f32 values; default/new w=1 |
+| Vector storage | `Vec3 { x,y,z,w }`; default/new/point w=1, direction w=0 |
 | Arithmetic | Operates on xyz and retains left/input w, including cross/normalize |
 | Dot/length | xyz only; exact zero length returns unchanged vector |
 | Matrix storage | Row-major `[f32;16]`, index row*4+column |

@@ -1,6 +1,8 @@
-# CE-024 editor integration — DRAFT pending owner review
+# CE-024 editor integration — owner approved
 
-[FR-08 / Q8](PRD.md) remains open. This proposal applies to a separate
+[FR-08 / Q8](PRD.md): the owner approved the proposed tools/strokes/validity,
+preview transitions, and persistence/dirty-state rules in three structured
+replies on 2026-12-30. This specification applies to a separate
 future editor feature. It changes no demo controls, selects no prototype
 implementation or file encoding and passes no readiness gate. It uses the
 [world contract](WORLD-CONTRACT.md) and [Q4 lifecycle](DECISIONS.md).

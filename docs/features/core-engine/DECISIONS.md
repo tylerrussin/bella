@@ -181,3 +181,16 @@ keys, one exposed-floor feet XYZ/yaw spawn and atomic runtime replacement are
 agreed; invalid drafts cannot preview. G2 point/surface validity remains distinct
 from future G3 body clearance/support. CE-023 is complete as a decision contract;
 G1 acceptance still blocks G2 runtime. Q8–Q10 remain open.
+
+## Q8 editor boundary — owner agreement
+
+On 2026-12-30 the owner selected “Approve proposed tools, strokes and validity
+rules”, “Approve proposed preview transitions” and “Approve proposed persistence
+and dirty-state rules” in the structured orchestration replies.
+[EDITOR-INTEGRATION.md](EDITOR-INTEGRATION.md) records the separate future feature:
+scrollable map tools and raised terrain, one stroke per undo unit (100 units),
+cancellation on interruption, invalid drafts excluded from save/preview,
+explicit validated/captured preview entry, return on Escape/focus loss/minimize,
+versioned local save/open, atomic same-directory replacement and Save/Discard/Cancel
+for unsaved changes. No UI, file encoding or editor runtime is implemented here.
+CE-024 is complete as a specification. Q9/Q10 and conditional G3 scope remain open.
