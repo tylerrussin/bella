@@ -1704,10 +1704,14 @@ mod ce015 {
     #[cfg(target_os = "linux")]
     #[test]
     fn pointer_constraints_do_not_imply_relative_motion() {
+        use crate::relative_motion::has_relative_pointer;
+
         let mut globals = vec![(1, "zwp_pointer_constraints_v1".to_string(), 1)];
-        assert!(crate::require_relative_pointer(&globals).is_err());
-        globals.push((2, "zwp_relative_pointer_manager_v1".to_string(), 1));
-        assert!(crate::require_relative_pointer(&globals).is_ok());
+        assert!(!has_relative_pointer(&globals));
+        globals.push((2, "zwp_relative_pointer_manager_v1".to_string(), 0));
+        assert!(!has_relative_pointer(&globals));
+        globals[1].2 = 1;
+        assert!(has_relative_pointer(&globals));
     }
 
     #[test]

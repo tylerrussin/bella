@@ -7,6 +7,8 @@ mod input;
 mod app;
 mod presentation;
 mod recovery;
+#[cfg(target_os = "linux")]
+mod relative_motion;
 
 #[cfg(test)]
 mod tests;
@@ -75,7 +77,7 @@ impl Cursor for NativeCursor<'_> {
                 if self.inherited_socket {
                     return Err("cannot verify relative motion on an inherited Wayland socket".into());
                 }
-                return check_wayland_motion();
+                return relative_motion::check_wayland_motion();
             }
             // winit's X11 backend emits MouseMotion from XI_RawMotion.
         }
@@ -88,32 +90,6 @@ impl Cursor for NativeCursor<'_> {
 
     fn visible(&self, visible: bool) {
         self.window.set_cursor_visible(visible);
-    }
-}
-
-#[cfg(target_os = "linux")]
-fn check_wayland_motion() -> Result<(), String> {
-    use wayland_client::{Display, GlobalManager};
-
-    // winit exposes only a raw display pointer. Use a separate safe registry query.
-    let display = Display::connect_to_env()
-        .map_err(|error| format!("relative motion probe could not connect to Wayland: {error}"))?;
-    let mut queue = display.create_event_queue();
-    let attached = (*display).clone().attach(queue.token());
-    let globals = GlobalManager::new(&attached);
-    queue.sync_roundtrip(&mut (), |_, _, _| {})
-        .map_err(|error| format!("Wayland relative motion probe failed: {error}"))?;
-    require_relative_pointer(&globals.list())
-}
-
-#[cfg(target_os = "linux")]
-fn require_relative_pointer(globals: &[(u32, String, u32)]) -> Result<(), String> {
-    if globals.iter().any(|(_, name, version)| {
-        name == "zwp_relative_pointer_manager_v1" && *version >= 1
-    }) {
-        Ok(())
-    } else {
-        Err("Wayland compositor lacks relative motion (zwp_relative_pointer_manager_v1)".into())
     }
 }
 
@@ -186,6 +162,9 @@ fn display_exit(cursor: &impl Cursor, app: &mut App, diagnostic: &str) -> Contro
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    relative_motion::run_probe_mode();
+
     let extent = renderer::Extent::default();
     let (width, height) = extent.dimensions();
 
