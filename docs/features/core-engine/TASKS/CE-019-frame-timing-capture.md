@@ -2,7 +2,7 @@
 
 Milestone: M4. Gate: G1. Traceability: FR-06.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Implemented and headless-verified. Target-native release smoke and integrator review remain pending.
 
 Dependencies: [CE-013](CE-013-deterministic-demo-update.md), [CE-017](CE-017-display-errors-and-exit.md), [CE-018](CE-018-performance-protocol.md)
 
@@ -37,3 +37,5 @@ src/main.rs; src/app.rs; proposed focused performance module; renderer counters 
 
 - Opt-in capture is usable and the measured quantities and exclusions are documented.
 - Record the reviewed revision, decisions used, actual checks/results and any limitations in the task or linked evidence. Unmet required criteria keep the task open; do not mark checks passed when they were not run.
+
+[Implementation, commands and headless checks](../EVIDENCE/ce-019-frame-timing.md).
