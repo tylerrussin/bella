@@ -1,0 +1,18 @@
+# Orchestration integration evidence
+
+2026-12-30. Integrator reviewed worker diffs against their exact base
+`ce8b024a51ca8ab3f8a67be0852772193d2abdc4`. No readiness gate accepted.
+Worker configuration: `gpt-6.3-astra`, `low`, owner-approved in this session.
+
+| Integrated source revision | Result of bash scripts/verify.sh | Review and limits |
+| --- | --- | --- |
+| `dbc1cef` (same source as curated `ce8b024`) | 32 tests, scoped formatting, Clippy, all-target check and debug build passed in clean integration checkout | Reference hashes and 401 local file links passed; four worktree-helper tests passed separately. Historical native limits retained. |
+| `7340a6d` CE-018 | 32 tests and required checks passed | Reviewed timer/backend feasibility, absolute route, cadence/statistics meaning, trace separation; no measurements claimed. Q5 approved afterward. |
+| `598b929` CE-023 draft | 32 tests and required checks passed | Reviewed half-open boundaries, hole/open-edge fixture and spawn/material cases. Owner requires elevations or stacking, so foundation is not accepted. |
+| `d842495` CE-007 | 37 tests and required checks passed | Reviewed checked lengths, private validated views, integer sampling, nonfinite rejection before depth writes and guard tests. No allocation-capacity guarantee or native acceptance. |
+| `08f318b` CE-013 | 41 tests and required checks passed | Preserved CE-007 APIs/tests; adapted new navigation constructor caller in `24d60f6`. Reviewed Duration cap, host reset, key and mouse semantics. Native smoke deferred. |
+
+Existing warning debt remains; CE-007 removes obsolete raster code while replacing
+its boundary, reducing warnings. Verification is not whole-project formatting
+or a zero-warning gate. No native visual/lifecycle or performance measurement
+was performed during these integrations. CE-006's limitations remain in force.

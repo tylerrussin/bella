@@ -368,7 +368,7 @@ constant, fall threshold, or respawn rule is selected by this document.
 reference assets, inclusive near/far clipping and the clarified lifecycle policy.
 Internal extent defaults to 800×600 through one central setting, independent of
 window size; recoverable presentation errors use bounded handling. These are
-selected future contracts, not delivered runtime behavior. Q5–Q10 remain open.
+selected future contracts, not delivered runtime behavior. Q5 is resolved by the [approved release protocol](EVIDENCE/performance-protocol.md); Q6–Q10 remain open.
 
 | ID | Decision needed | Required before |
 | --- | --- | --- |
@@ -376,7 +376,7 @@ selected future contracts, not delivered runtime behavior. Q5–Q10 remain open.
 | Q2 — resolved | New original tracked reference OBJ/PNG, separate from local art, with provenance; CE-003 delivers the content. | G1 startup acceptance |
 | Q3 — resolved | Inclusive view-space near/far clipping; retain on-plane geometry and clip crossing triangles. | FR-02 completion |
 | Q4 — resolved | Central default 800×600 internal extent, independent physical presentation, explicit capture/input/suspension and bounded recovery/exit per DECISIONS.md. | FR-03 completion |
-| Q5 | Which representative scene/route, frame-time statistic, duration, and allowed variation establish 60 FPS? Does a shortfall block editor work? | FR-06 completion and any performance claim |
+| Q5 — resolved | Owner approved CE-018 release protocol and tolerances; measured shortfalls block G2 pending explicit review. | FR-06 evidence and any performance claim remain required |
 | Q6 | Do initial levels need only one floor height and fixed wall heights, or variable heights/ceilings? What level size is needed? | G2 world contract |
 | Q7 | What makes a valid start location and material reference, and what happens when either is invalid? | G2 world contract |
 | Q8 | Which editor operations, persistence/undo guarantees, and authoring/preview transitions define the first editor delivery? | G2 editor specification |

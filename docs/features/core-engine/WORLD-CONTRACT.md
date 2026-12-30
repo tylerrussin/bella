@@ -1,6 +1,9 @@
 # CE-023 world contract — DRAFT pending owner review
 
-[FR-07 and Q6/Q7](PRD.md) remain open. These are proposed semantics for
+[FR-07 and Q6/Q7](PRD.md) remain open. The owner requested variable floor
+elevations or stacking on 2026-12-30; the single-height foundation below is
+not accepted. Follow-up geometry and material/spawn decisions are pending.
+These historical draft semantics are retained for
 review before CE-024–029. No file format, implementation or gate is approved.
 
 ## Q6 extent and surfaces

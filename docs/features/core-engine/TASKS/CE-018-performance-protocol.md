@@ -2,7 +2,7 @@
 
 Milestone: M4. Gate: G1. Traceability: FR-06; Q1, Q5.
 
-Status: Awaiting owner review of [the draft protocol](../EVIDENCE/performance-protocol.md). Q5 blocks completion and downstream capture work.
+Status: Complete — owner approved the proposed protocol and tolerances on 2026-12-30; see [protocol](../EVIDENCE/performance-protocol.md) and [integration evidence](../EVIDENCE/orchestration-integrations.md). No measurement or gate acceptance.
 
 Dependencies: [CE-002](CE-002-g1-behavior-decisions.md), [CE-003](CE-003-reference-assets.md)
 
@@ -49,4 +49,4 @@ fit the proposed cap. App's capped movement dt cannot provide raw intervals.
 main.rs dispatches updates separately from redraws, hence interval accounting.
 Locked pixels 0.13.0 exposes adapter() and requests AutoVsync in its builder.
 CE-019/020 must still add telemetry and replay. No native timing, profile or
-performance acceptance was attempted. Owner disposition remains pending.
+performance acceptance was attempted. Owner approved the proposed protocol and tolerances after integration review.

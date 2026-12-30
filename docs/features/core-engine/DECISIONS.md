@@ -155,3 +155,22 @@ resolved decision above. Later changes must record the revised owner choice and
 update dependent criteria. Runtime/native results belong in their own evidence;
 CE-002 completion does not claim those future checks have passed. The proposal's
 broader Q5–Q10 recommendations remain conditional.
+
+## Q5 release protocol — orchestration owner agreement
+
+On 2026-12-30 the owner selected “Approve proposed protocol and tolerances”
+in the structured orchestration reply. [CE-018 protocol](EVIDENCE/performance-protocol.md)
+records the selected Ubuntu/Dell/Intel target, release 800×600 AutoVsync,
+tracked reference workload and repeatable 20-second route, 10-second warmup,
+three fresh 60-second runs, each p95 ≤17.17 ms and mean ≤16.84 ms, with strict
+16.67 ms misses and CPU/presentation/tail results reported separately.
+A shortfall blocks G2 pending explicit owner review. CE-018 is complete;
+measurements, allocation profiles and G1 acceptance remain outstanding.
+
+## Q6/Q7 world contract — open
+
+In the same reply the owner selected “Require variable floor elevations or
+stacking before choosing representation”. The original single-height
+[world draft](WORLD-CONTRACT.md) is not accepted. A follow-up asks whether
+raised terrain or stacked decks are needed and separately asks material/spawn
+rules. Q6/Q7 remain blockers; no prototype constants or representation are selected.

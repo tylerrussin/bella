@@ -57,7 +57,7 @@ mutable world structures.
 
 Startup selects `DemoConfig::reference(".")`: `assets/reference/scene.obj`,
 `assets/reference/orientation.png`, camera `(0,1.7,0)`, yaw/pitch zero and identity
-world placement. `App::new(width, height, &demo)` returns `Result<App,
+world placement. `App::new(extent, &demo)` returns `Result<App,
 StartupError>` and loads/validates both resources before constructing runtime
 state. OBJ and texture errors retain their typed source; the host prints path,
 cause and remedy and exits with status 1 before creating a window or capturing
@@ -188,11 +188,16 @@ infinity, so values >1 can pass. Framebuffer layout is tightly packed RGBA8,
 `(y*width+x)*4`. Depth layout is one f32 at `y*width+x`. Textures are decoded RGBA8
 with row-major sampling; RGB is used and output alpha is forced to 255.
 
-Frame/depth size and texture dimensions/byte lengths must agree with arguments.
-These functions trust callers rather than validating every buffer. They assume
-positive dimensions and finite supported geometry. The active app supplies these
-from fixed window/image initialization; future resize and imported data paths
-need to maintain those contracts explicitly.
+`Extent::default()` centrally selects the 800×600 internal render extent,
+independent of physical presentation size. Its nonzero u32 dimensions have checked
+pixel/RGBA counts within Rust single-slice limits. This validates representability,
+not available allocation memory. `RenderTarget` validates exact frame/depth lengths;
+`TextureView` validates exact RGBA texture storage. App constructs these borrowed
+views once per frame, before clearing; draws reuse them without per-triangle layout
+checks. `App::render(frame)` returns `Result<(), LayoutError>`; the host reports
+invalid storage and exits unsuccessfully. App startup rejects nonfinite camera
+and world components. Nonfinite raster attributes/depth/recovered UVs and invalid
+perspective divisors cannot commit either color or depth.
 
 The frame, depth, mesh, and texture survive between frames; transformed triangle
 storage and clip temporaries do not. The projected list/deques and clip function's
@@ -245,8 +250,10 @@ with a 60 FPS target to validate on specified hardware.
 
 ## Current navigation, import, and asset contracts
 
-`App::update` measures elapsed wall-clock time with `Instant`, caps dt at 0.05
-seconds, and moves at 5 units/s. Opposite directions cancel through sequential
+The host owns `FrameClock` and passes `Duration` to `App::update`; the first
+sample and samples after Suspended/Resumed reset are zero. Duration excludes
+negative/nonfinite elapsed values; App caps each dt at 0.05 seconds, discards
+excess and moves at 5 units/s. Opposite directions cancel through sequential
 addition/subtraction; diagonals are not normalized (about 7.07 units/s with two
 perpendicular keys). Mouse deltas accumulate until consumed once per update and
 are independent of dt. The reference world matrix remains identity. There is no focus-loss input reset or explicit

@@ -1,7 +1,8 @@
-# CE-018 release protocol — DRAFT pending owner review
+# CE-018 release protocol — owner approved
 
-[FR-06 / Q5](../PRD.md) is open. [Q1–4](../DECISIONS.md) constrain this
-proposal. No timing results, owner approval or readiness decision are implied.
+[FR-06 / Q5](../PRD.md): owner approved the proposed protocol and tolerances
+in the structured reply on 2026-12-30 during orchestration. [Q1–4](../DECISIONS.md)
+constrain this protocol. No timing results or readiness acceptance are implied.
 
 ## Freeze the workload
 
@@ -79,12 +80,12 @@ fraction strictly above 16,670,000 ns. Use sorted one-based rank ceil(p × N)
 for all quantiles, including median. Report min–max across runs for each summary
 and cadence rate N divided by summed interval seconds. Never pool for acceptance.
 
-Proposed near-60 cadence requires **every run** to have p95 ≤17,170,000 ns
+Approved near-60 cadence requires **every run** to have p95 ≤17,170,000 ns
 and mean ≤16,840,000 ns before rounding. The 0.50 ms tail allowance covers
 possible scheduling jitter. The tighter 0.17 ms mean allowance limits sustained
 drift and catches rare long stalls. DP-3's nominal period is already about
-16.680 ms. Report strict 16.67 ms results alongside this tolerance. An alternative
-is to require both statistics ≤16.67 ms even on that display.
+16.680 ms. Report strict 16.67 ms results alongside this tolerance. The strict ≤16.67 ms alternative was offered; the owner selected the proposed
+tolerances instead.
 
 ## Separate profiling and review
 
