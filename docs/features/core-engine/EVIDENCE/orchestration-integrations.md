@@ -37,3 +37,11 @@ was performed during these integrations. CE-006's limitations remain in force.
 | `0c1e169` CE-031 | Full script passed 61 tests; reviewed owner-approved conditional walking limits and tabletop cases. No gameplay or G2 acceptance. |
 | `8bc7f0d` CE-011 | Full script passed 64 tests; reviewed both inclusive planes, all near/far split outputs, winding and UV swaps. Native appearance untested. |
 | `cbf8b03` CE-016 | Full script passed 68 tests; preserved clipping tests while appending host regressions. Independent static review found no blocking defects; shader was Naga-validated by implementation worker. GPU/native events remain unobserved. |
+
+## Review follow-ups and renderer completion
+
+| Integrated source | Actual checks |
+| --- | --- |
+| `b79feec` CE-011 numerical follow-up | Full script passed 71 tests. Three added regressions failed before the fix. Independent re-review resolved boundary/dropout and passed 120,750 polygon comparisons; extreme exact-diagonal precision limit retained. |
+| `0414b1d` CE-017 final recovery | Full script passed 80 tests. Independent review's fatal acquisition/present and adapter-override findings were fixed and re-reviewed. Actual GPU failure and normal native exits remain unobserved. |
+| `c76acb5` CE-012 | Full script passed 86 tests after integrator rebased the frozen tests onto both reviewed fixes. Independent analytic test review and restored-source mutation runs passed; no native appearance/performance claim. |
