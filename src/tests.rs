@@ -2703,9 +2703,15 @@ mod ce012 {
 
 mod ce019_timing {
     use super::*;
-    use crate::presentation::Change;
     use crate::renderer::render_mesh_with_count;
-    use crate::timing::{Capture, MAX_ROWS, Redraw, Row, interruption, summarize};
+    use crate::timing::{
+        Capture, MAX_ROWS, Redraw, Row, SurfaceFingerprint, interruption, selection_overrides,
+        summarize,
+    };
+    use crate::{
+        app::CaptureMode,
+        presentation::{Change, Size},
+    };
     use std::time::{Duration, Instant};
     use winit::event::Event;
 
@@ -2817,6 +2823,98 @@ mod ce019_timing {
         let mut backwards = Capture::new(duration, duration, 2).unwrap();
         assert_eq!(backwards.redraw(t + duration), Ok(Redraw::Warmup));
         assert_eq!(backwards.redraw(t), Err("monotonic clock went backwards"));
+    }
+
+    #[test]
+    fn ce019_rejects_an_observed_output_change_even_after_restore() {
+        let t = Instant::now();
+        let secs = Duration::from_secs;
+        let expected = SurfaceFingerprint {
+            monitor_id: Some(3),
+            physical: Size::new(800, 600),
+            monitor_size: Some(Size::new(2560, 1440)),
+            monitor_refresh_millihertz: Some(59_951),
+            window_scale: 1.0,
+            monitor_scale: Some(1.0),
+            capture_mode: CaptureMode::Locked,
+        };
+        let other_output = SurfaceFingerprint {
+            monitor_id: Some(4),
+            ..expected
+        };
+        let other_mode = SurfaceFingerprint {
+            monitor_refresh_millihertz: Some(60_000),
+            ..expected
+        };
+        let other_scale = SurfaceFingerprint {
+            monitor_scale: Some(2.0),
+            ..expected
+        };
+        let other_size = SurfaceFingerprint {
+            monitor_size: Some(Size::new(1920, 1080)),
+            ..expected
+        };
+        // Include a change on the redraw that would close the last interval.
+        for (changed, at) in [
+            (other_output, 4),
+            (other_scale, 4),
+            (other_size, 4),
+            (other_mode, 12),
+        ] {
+            let mut capture = Capture::new(secs(2), secs(10), 8).unwrap();
+            let unmapped = SurfaceFingerprint {
+                monitor_id: None,
+                monitor_size: None,
+                monitor_refresh_millihertz: None,
+                monitor_scale: None,
+                ..expected
+            };
+            assert_eq!(capture.redraw_on_surface(t, unmapped), Ok(Redraw::Warmup));
+            assert_eq!(
+                capture.redraw_on_surface(t + secs(1), expected),
+                Ok(Redraw::Warmup)
+            );
+            assert_eq!(
+                capture.redraw_on_surface(t + secs(2), expected),
+                Ok(Redraw::Sample)
+            );
+            capture.frame(Duration::ZERO, Duration::ZERO, 0, 0).unwrap();
+            assert_eq!(
+                capture.redraw_on_surface(t + secs(3), expected),
+                Ok(Redraw::Sample)
+            );
+            capture.frame(Duration::ZERO, Duration::ZERO, 0, 0).unwrap();
+            assert_eq!(
+                capture.redraw_on_surface(t + secs(at), changed),
+                Err("display identity, size, scale, refresh or cursor capture changed"),
+            );
+            assert_eq!(capture.rows().len(), 1);
+            assert_eq!(
+                capture.redraw_on_surface(t + secs(at + 1), expected),
+                Err("capture already stopped"),
+            );
+            assert_eq!(capture.abort(), 2);
+            assert!(capture.rows().is_empty());
+        }
+    }
+
+    #[test]
+    fn ce019_records_power_preference_with_adapter_selection_overrides() {
+        let fields = selection_overrides(|key| match key {
+            "WGPU_POWER_PREF" => Some("high".into()),
+            "WGPU_ADAPTER_NAME" => Some("Iris Xe".into()),
+            "WINIT_UNIX_BACKEND" => Some("wayland".into()),
+            _ => None,
+        });
+        assert_eq!(
+            fields,
+            [
+                ("WGPU_BACKEND", "unset".to_owned()),
+                ("WGPU_ADAPTER_NAME", "Iris Xe".to_owned()),
+                ("WGPU_POWER_PREF", "high".to_owned()),
+                ("WINIT_UNIX_BACKEND", "wayland".to_owned()),
+            ],
+        );
     }
 
     #[test]

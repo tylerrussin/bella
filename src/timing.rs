@@ -2,10 +2,13 @@ mod metadata;
 
 use crate::{
     app::{App, CaptureMode, DemoConfig},
-    presentation::{Change, Presentation},
+    presentation::{Change, Presentation, Size},
     renderer::Extent,
 };
-use metadata::{Metadata, SurfaceIdentity};
+use metadata::Metadata;
+pub(crate) use metadata::SurfaceFingerprint;
+#[cfg(test)]
+pub(crate) use metadata::selection_overrides;
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, BufWriter, Write},
@@ -66,6 +69,7 @@ pub struct Capture {
     origin: Option<Instant>,
     pending: Option<Pending>,
     rows: Vec<Row>,
+    surface: Option<SurfaceFingerprint>,
     stopped: bool,
 }
 
@@ -86,8 +90,26 @@ impl Capture {
             origin: None,
             pending: None,
             rows,
+            surface: None,
             stopped: false,
         })
+    }
+
+    pub fn redraw_on_surface(
+        &mut self,
+        start: Instant,
+        actual: SurfaceFingerprint,
+    ) -> Result<Redraw, &'static str> {
+        match self.surface {
+            Some(expected) if expected != actual => {
+                self.stopped = true;
+                return Err("display identity, size, scale, refresh or cursor capture changed");
+            }
+            // Wayland may report an output only after the first buffer is mapped.
+            None if actual.has_output() => self.surface = Some(actual),
+            _ => {}
+        }
+        self.redraw(start)
     }
 
     pub fn redraw(&mut self, start: Instant) -> Result<Redraw, &'static str> {
@@ -215,7 +237,7 @@ pub struct Attempt {
     path: PathBuf,
     capture: Capture,
     metadata: Metadata,
-    surface: Option<SurfaceIdentity>,
+    surface_recorded: bool,
     submitted: usize,
     terminal: bool,
 }
@@ -251,7 +273,7 @@ impl Attempt {
                 path,
                 capture,
                 metadata,
-                surface: None,
+                surface_recorded: false,
                 submitted: 0,
                 terminal: false,
             })),
@@ -288,35 +310,31 @@ impl Attempt {
         self.capture.pending.is_some()
     }
 
-    pub fn confirm_surface(&self, window: &Window) -> Result<(), &'static str> {
-        if self.surface.as_ref() != Some(&SurfaceIdentity::new(window)) {
-            return Err("display identity, size, scale or refresh changed");
-        }
-        Ok(())
-    }
-
     pub fn redraw(
         &mut self,
         window: &Window,
         display: &Presentation,
+        physical: Size,
         backend: &str,
         capture_mode: CaptureMode,
     ) -> Result<Redraw, String> {
         let mut start = Instant::now();
-        if self.surface.is_none()
+        // winit supplies the monitor and its mode from event-loop state.
+        // SurfaceState already tracks the physical window size from events.
+        let monitor = window.current_monitor();
+        let actual =
+            SurfaceFingerprint::new(window, physical, monitor.as_ref(), backend, capture_mode);
+        if !self.surface_recorded
             && let Some(first) = self.capture.first
             && since(start, first)? >= self.capture.warmup
         {
-            // Wayland may report the monitor only after the first buffer is
-            // mapped. Snapshot once near the end of warmup, before row zero.
-            let actual = SurfaceIdentity::new(window);
             self.metadata
-                .surface(&actual, display, backend, capture_mode);
+                .surface(actual, monitor.as_ref(), display, backend);
             self.metadata.validate()?;
-            self.surface = Some(actual);
+            self.surface_recorded = true;
             start = Instant::now();
         }
-        Ok(self.capture.redraw(start)?)
+        Ok(self.capture.redraw_on_surface(start, actual)?)
     }
 
     pub fn update(&mut self, start: Instant, end: Instant) -> Result<(), &'static str> {

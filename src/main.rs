@@ -350,18 +350,19 @@ fn main() {
                     let mut sample = false;
                     if let Some(attempt) = &mut timing {
                         match app.capture_mode().filter(|_| window.has_focus()) {
-                            Some(mode) => match attempt.redraw(&window, display, backend, mode) {
-                                Err(error) => timing::abort(&mut timing, &error),
-                                Ok(Redraw::Warmup) => {}
-                                Ok(Redraw::Sample) => sample = true,
-                                Ok(Redraw::Complete) => {
-                                    if let Err(error) = attempt.confirm_surface(&window) {
-                                        timing::abort(&mut timing, error);
-                                    } else if let Some(attempt) = timing.take() {
-                                        attempt.finish();
+                            Some(mode) => {
+                                let Some(physical) = surface.size() else { return };
+                                match attempt.redraw(&window, display, physical, backend, mode) {
+                                    Err(error) => timing::abort(&mut timing, &error),
+                                    Ok(Redraw::Warmup) => {}
+                                    Ok(Redraw::Sample) => sample = true,
+                                    Ok(Redraw::Complete) => {
+                                        if let Some(attempt) = timing.take() {
+                                            attempt.finish();
+                                        }
                                     }
                                 }
-                            },
+                            }
                             None if attempt.active() => {
                                 timing::abort(&mut timing, "focus or cursor capture lost");
                             }

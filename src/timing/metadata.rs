@@ -4,6 +4,7 @@ use crate::{
     renderer::Extent,
 };
 use std::{
+    ffi::OsString,
     fs,
     io::{self, Write},
     path::Path,
@@ -13,30 +14,83 @@ use winit::{monitor::MonitorHandle, window::Window};
 
 const UNAVAILABLE: &str = "unavailable";
 
-#[derive(PartialEq)]
-pub struct SurfaceIdentity {
-    monitor: Option<MonitorHandle>,
-    physical: Size,
-    monitor_name: Option<String>,
-    monitor_size: Option<Size>,
-    monitor_refresh_millihertz: Option<u32>,
-    scale: f64,
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct SurfaceFingerprint {
+    pub monitor_id: Option<u32>,
+    pub physical: Size,
+    pub monitor_size: Option<Size>,
+    pub monitor_refresh_millihertz: Option<u32>,
+    pub window_scale: f64,
+    pub monitor_scale: Option<f64>,
+    pub capture_mode: CaptureMode,
 }
 
-impl SurfaceIdentity {
-    pub fn new(window: &Window) -> Self {
-        let monitor = window.current_monitor();
+impl SurfaceFingerprint {
+    pub fn new(
+        window: &Window,
+        physical: Size,
+        monitor: Option<&MonitorHandle>,
+        backend: &str,
+        capture_mode: CaptureMode,
+    ) -> Self {
         Self {
-            physical: window.inner_size(),
-            monitor_name: monitor.as_ref().and_then(MonitorHandle::name),
-            monitor_size: monitor.as_ref().map(MonitorHandle::size),
+            monitor_id: monitor.and_then(|monitor| monitor_id(monitor, backend)),
+            physical,
+            monitor_size: monitor
+                .map(MonitorHandle::size)
+                .filter(|size| size.width != 0 && size.height != 0),
             monitor_refresh_millihertz: monitor
-                .as_ref()
-                .and_then(MonitorHandle::refresh_rate_millihertz),
-            scale: window.scale_factor(),
-            monitor,
+                .and_then(MonitorHandle::refresh_rate_millihertz)
+                .filter(|&rate| rate > 0),
+            window_scale: window.scale_factor(),
+            monitor_scale: monitor.map(MonitorHandle::scale_factor),
+            capture_mode,
         }
     }
+
+    pub fn has_output(&self) -> bool {
+        self.monitor_id.is_some()
+            && self.monitor_size.is_some()
+            && self.monitor_refresh_millihertz.is_some()
+            && self.monitor_scale.is_some()
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn monitor_id(monitor: &MonitorHandle, backend: &str) -> Option<u32> {
+    use winit::platform::{wayland::MonitorHandleExtWayland, x11::MonitorHandleExtX11};
+    let id = match backend {
+        "Wayland" => MonitorHandleExtWayland::native_id(monitor),
+        "X11" => MonitorHandleExtX11::native_id(monitor),
+        _ => return None,
+    };
+    (id != 0).then_some(id)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn monitor_id(_monitor: &MonitorHandle, _backend: &str) -> Option<u32> {
+    None
+}
+
+const SELECTION_OVERRIDES: [&str; 4] = [
+    "WGPU_BACKEND",
+    "WGPU_ADAPTER_NAME",
+    "WGPU_POWER_PREF",
+    "WINIT_UNIX_BACKEND",
+];
+
+pub(crate) fn selection_overrides(
+    mut read: impl FnMut(&'static str) -> Option<OsString>,
+) -> [(&'static str, String); SELECTION_OVERRIDES.len()] {
+    SELECTION_OVERRIDES.map(|key| {
+        let value = match read(key) {
+            None => "unset".to_owned(),
+            Some(value) => value
+                .into_string()
+                .unwrap_or_else(|_| "unavailable (non-Unicode value)".to_owned()),
+        };
+        (key, value)
+    })
 }
 
 pub struct Metadata {
@@ -62,7 +116,8 @@ fn sha256(path: &Path) -> Option<String> {
 }
 
 fn executable_hash() -> Option<String> {
-    // On Linux hash the running executable even if its pathname is replaced.
+    // sha256sum is a child process. Name this process's executable through
+    // procfs so an on-disk replacement cannot change the bytes we hash.
     #[cfg(target_os = "linux")]
     let path = std::path::PathBuf::from(format!("/proc/{}/exe", std::process::id()));
     #[cfg(not(target_os = "linux"))]
@@ -138,8 +193,8 @@ impl Metadata {
                 })
             }),
         );
-        for key in ["WGPU_BACKEND", "WGPU_ADAPTER_NAME", "WINIT_UNIX_BACKEND"] {
-            metadata.set(key, std::env::var(key).unwrap_or_else(|_| "unset".into()));
+        for (key, value) in selection_overrides(std::env::var_os) {
+            metadata.set(key, value);
         }
         metadata
     }
@@ -180,10 +235,10 @@ impl Metadata {
 
     pub fn surface(
         &mut self,
-        surface: &SurfaceIdentity,
+        surface: SurfaceFingerprint,
+        monitor: Option<&MonitorHandle>,
         display: &Presentation,
         backend: &str,
-        capture_mode: CaptureMode,
     ) {
         let adapter = display.pixels.adapter().get_info();
         self.required(
@@ -210,25 +265,31 @@ impl Metadata {
         }
         self.set("physical_width", surface.physical.width);
         self.set("physical_height", surface.physical.height);
-        self.set("window_scale_factor", surface.scale);
-        self.set("capture_mode", format_args!("{capture_mode:?}"));
+        self.set("window_scale_factor", surface.window_scale);
+        self.set("capture_mode", format_args!("{:?}", surface.capture_mode));
+        self.required(
+            "monitor_native_id",
+            surface.monitor_id.map(|id| id.to_string()),
+        );
         self.required(
             "monitor_name",
-            surface.monitor_name.clone().and_then(nonempty),
+            monitor.and_then(MonitorHandle::name).and_then(nonempty),
         );
         self.required(
             "monitor_size",
             surface
                 .monitor_size
-                .filter(|size| size.width != 0 && size.height != 0)
                 .map(|size| format!("{}x{}", size.width, size.height)),
         );
         self.required(
             "monitor_refresh_millihertz",
             surface
                 .monitor_refresh_millihertz
-                .filter(|&rate| rate > 0)
                 .map(|rate| rate.to_string()),
+        );
+        self.required(
+            "monitor_scale_factor",
+            surface.monitor_scale.map(|scale| scale.to_string()),
         );
         self.set("presentation_requested_mode", "AutoVsync");
         self.set("presentation_effective_mode", "unknown");
