@@ -2,7 +2,7 @@
 
 Milestone: M5. Gate: G2. Traceability: FR-08; Q8.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Awaiting owner review of the [editor proposal](../EDITOR-INTEGRATION.md). Q8 blocks completion and dependent tasks.
 
 Dependencies: [CE-023](CE-023-world-contract-decisions.md)
 
@@ -37,3 +37,16 @@ Proposed EDITOR-INTEGRATION.md; PRD.md; ARCHITECTURE.md; DECISIONS.md.
 
 - Owner-approved editor specification is ready for a separate editor feature backlog; no authoring UI is implemented here.
 - Record the reviewed revision, decisions used, actual checks/results and any limitations in the task or linked evidence. Unmet required criteria keep the task open; do not mark checks passed when they were not run.
+
+## Specification review
+
+Reviewed clean base 2a1a5bbf5c537587725e5c9aa8ebc2f7e9e9bd9d under Q4,
+Q6 and Q7. Manually traced the proposal's tabletop cases for inverse pointer
+mapping, coupled layer edits, stale input, capture failure, world publication
+and unsaved document protection. The transitions preserve the last usable
+revision on failed preview entry and the draft on failed file replacement.
+Checked local links and ran `bash scripts/verify.sh` with CARGO_TARGET_DIR
+unset. All 49 tests and the scoped format, lint, check and debug build steps
+passed. Existing warnings remain (15 binary Clippy and 8 build warnings).
+No native editor interaction, file I/O behavior or walking result was tested.
+Tool scope, transitions and persistence guarantees still require owner agreement.
