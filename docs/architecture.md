@@ -413,7 +413,7 @@ cargo run --locked
 
 The verification script runs, in order:
 
-1. `rustfmt --edition 2024 --check src/tests.rs` (only the test file).
+1. `rustfmt --edition 2024 --check src/tests.rs src/relative_motion.rs` (the main test file and new probe module with inline tests).
 2. `cargo test --locked --all-targets` (baseline, reference-asset, OBJ and texture regressions, plus subsequent task tests).
 3. `cargo clippy --locked --all-targets -- -W clippy::approx_constant`.
 4. `cargo check --locked --all-targets`.
