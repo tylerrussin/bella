@@ -2700,3 +2700,171 @@ mod ce012 {
         assert!(depth.iter().all(|&z| z == f32::INFINITY));
     }
 }
+
+mod ce019_timing {
+    use super::*;
+    use crate::presentation::Change;
+    use crate::renderer::render_mesh_with_count;
+    use crate::timing::{Capture, MAX_ROWS, Redraw, Row, interruption, summarize};
+    use std::time::{Duration, Instant};
+    use winit::event::Event;
+
+    #[test]
+    fn ce019_excludes_warmup_and_keeps_the_whole_last_interval() {
+        let sec = Duration::from_secs;
+        let ns = Duration::from_nanos;
+        let t = Instant::now();
+        let mut capture = Capture::new(sec(10), sec(60), MAX_ROWS).unwrap();
+
+        capture.update(ns(75)).unwrap();
+        assert_eq!(capture.redraw(t), Ok(Redraw::Warmup));
+        capture.update(ns(125)).unwrap();
+        assert_eq!(capture.redraw(t + sec(9)), Ok(Redraw::Warmup));
+        capture.update(ns(175)).unwrap();
+        assert_eq!(capture.redraw(t + sec(11)), Ok(Redraw::Sample));
+        capture.frame(ns(50), ns(60), 16, 12).unwrap();
+        capture.update(ns(25)).unwrap();
+        capture.update(ns(45)).unwrap();
+
+        assert_eq!(capture.redraw(t + sec(70)), Ok(Redraw::Sample));
+        capture.frame(ns(100), ns(200), 16, 9).unwrap();
+        assert_eq!(capture.redraw(t + sec(72)), Ok(Redraw::Complete));
+        assert_eq!(
+            capture.rows(),
+            [
+                Row {
+                    start_ns: 0,
+                    interval_ns: 59_000_000_000,
+                    update_count: 2,
+                    update_ns: 70,
+                    render_ns: 50,
+                    present_ns: 60,
+                    submitted: 16,
+                    post_clip: 12,
+                },
+                Row {
+                    start_ns: 59_000_000_000,
+                    interval_ns: 2_000_000_000,
+                    update_count: 0,
+                    update_ns: 0,
+                    render_ns: 100,
+                    present_ns: 200,
+                    submitted: 16,
+                    post_clip: 9,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn ce019_row_limit_allows_completion_but_rejects_an_extra_start() {
+        let duration = Duration::from_secs(2);
+        let t = Instant::now();
+        assert!(Capture::new(Duration::ZERO, duration, 0).is_err());
+        assert!(Capture::new(Duration::ZERO, duration, MAX_ROWS + 1).is_err());
+        let one_sample = || {
+            let mut capture = Capture::new(Duration::ZERO, duration, 1).unwrap();
+            assert_eq!(capture.redraw(t), Ok(Redraw::Sample));
+            capture.frame(Duration::ZERO, Duration::ZERO, 0, 0).unwrap();
+            capture
+        };
+        let mut exact = one_sample();
+        assert_eq!(exact.redraw(t + duration), Ok(Redraw::Complete));
+        assert_eq!(exact.rows().len(), 1);
+
+        let mut overflow = one_sample();
+        assert_eq!(
+            overflow.redraw(t + Duration::from_secs(1)),
+            Err("capture row limit exceeded")
+        );
+        assert_eq!(overflow.abort(), 1);
+        assert!(overflow.rows().is_empty());
+    }
+
+    #[test]
+    fn ce019_suspension_discards_completed_and_open_rows() {
+        let t = Instant::now();
+        let mut capture = Capture::new(Duration::ZERO, Duration::from_secs(60), 3).unwrap();
+        assert_eq!(capture.redraw(t), Ok(Redraw::Sample));
+        capture.frame(Duration::ZERO, Duration::ZERO, 0, 0).unwrap();
+        assert_eq!(
+            capture.redraw(t + Duration::from_secs(1)),
+            Ok(Redraw::Sample)
+        );
+        assert_eq!(
+            interruption(&Event::Suspended, &Change::Pause),
+            Some("window lifecycle interrupted capture")
+        );
+        assert_eq!(capture.abort(), 2);
+        assert!(capture.rows().is_empty());
+        assert_eq!(
+            capture.redraw(t + Duration::from_secs(80)),
+            Err("capture already stopped")
+        );
+    }
+
+    #[test]
+    fn ce019_rejects_an_incomplete_frame_and_backwards_clock() {
+        let t = Instant::now();
+        let duration = Duration::from_secs(60);
+        let mut incomplete = Capture::new(Duration::ZERO, duration, 2).unwrap();
+        assert_eq!(incomplete.redraw(t), Ok(Redraw::Sample));
+        assert_eq!(
+            incomplete.redraw(t + duration),
+            Err("previous redraw did not finish")
+        );
+        assert!(incomplete.rows().is_empty());
+        let mut backwards = Capture::new(duration, duration, 2).unwrap();
+        assert_eq!(backwards.redraw(t + duration), Ok(Redraw::Warmup));
+        assert_eq!(backwards.redraw(t), Err("monotonic clock went backwards"));
+    }
+
+    #[test]
+    fn ce019_summary_uses_nearest_rank_and_a_strict_budget() {
+        let budget = 16_670_000;
+        let values = (0..20).rev().map(|offset| budget - 10 + offset);
+        let summary = summarize(values).unwrap();
+        assert_eq!(summary.count, 20);
+        assert_eq!(summary.mean, budget as f64 - 0.5);
+        assert_eq!(summary.median, budget - 1);
+        assert_eq!(summary.p95, budget + 8);
+        assert_eq!(summary.p99, budget + 9);
+        assert_eq!(summary.max, budget + 9);
+        assert_eq!(summary.above, 9);
+        assert_eq!(summary.fraction_above, 0.45);
+        assert!(summarize(std::iter::empty()).is_none());
+    }
+
+    #[test]
+    fn ce019_counts_rasterizer_inputs_after_culling_and_screen_clipping() {
+        let extent = Extent::new(8, 8).unwrap();
+        let mut frame = vec![0; extent.pixels() * 4];
+        let mut depth = vec![f32::INFINITY; extent.pixels()];
+        let mut target = RenderTarget::new(extent, &mut frame, &mut depth).unwrap();
+        let triangle = Triangle {
+            p: [
+                Vec3::point(-10.0, 0.0, 2.0),
+                Vec3::point(0.0, 1.0, 2.0),
+                Vec3::point(0.0, -1.0, 2.0),
+            ],
+            ..Triangle::default()
+        };
+        let backface = Triangle {
+            p: [triangle.p[0], triangle.p[2], triangle.p[1]],
+            ..triangle.clone()
+        };
+        let mesh = Mesh {
+            tris: vec![triangle, backface],
+        };
+        let count = render_mesh_with_count::<true>(
+            &mut target,
+            &mesh,
+            Vec3::point(0.0, 0.0, 0.0),
+            Vec3::direction(0.0, 0.0, 1.0),
+            &Projection::new(90.0, 1.0, 0.1, 1000.0).unwrap(),
+            &identity(),
+            TextureView::new(1, 1, &[255; 4]).unwrap(),
+        );
+        assert_eq!(count, 2);
+    }
+}

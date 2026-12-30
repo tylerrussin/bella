@@ -1,5 +1,6 @@
 use crate::renderer::Extent;
 use pixels::{Pixels, SurfaceTexture, wgpu};
+use std::time::{Duration, Instant};
 use winit::{
     dpi::PhysicalSize,
     event::{Event, StartCause, WindowEvent},
@@ -175,9 +176,13 @@ impl Presentation {
         Ok(())
     }
 
-    pub fn present(&self) -> Result<(), pixels::Error> {
+    pub fn present(
+        &self,
+        elapsed: Option<&mut Option<Duration>>,
+    ) -> Result<(), pixels::Error> {
         let [x, y, width, height] = self.viewport.map(|n| n as f32);
-        self.pixels.render_with(|encoder, surface, _| {
+        let start = elapsed.as_ref().map(|_| Instant::now());
+        let result = self.pixels.render_with(|encoder, surface, _| {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Bella fitted image"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -195,6 +200,10 @@ impl Presentation {
             pass.set_viewport(x, y, width, height, 0.0, 1.0);
             pass.draw(0..3, 0..1);
             Ok(())
-        })
+        });
+        if let Some((elapsed, start)) = elapsed.zip(start) {
+            *elapsed = Instant::now().checked_duration_since(start);
+        }
+        result
     }
 }

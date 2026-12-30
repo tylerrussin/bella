@@ -19,7 +19,9 @@ use crate::math::mat4::{
     identity, multiply_matrix, rotation_x, rotation_z, translation, Mat4x4, Projection,
 };
 use crate::math::vec3::Vec3;
-use crate::renderer::{Extent, LayoutError, RenderTarget, TextureView, render_mesh};
+use crate::renderer::{
+    Extent, LayoutError, RenderTarget, TextureView, render_mesh, render_mesh_with_count,
+};
 
 /// Code-level demo selection; relative paths resolve from the caller's working directory.
 pub struct DemoConfig {
@@ -325,20 +327,49 @@ impl App {
         }
     }
 
+    pub fn asset_metrics(&self) -> (usize, (u32, u32), usize) {
+        (
+            self.mesh.tris.len(),
+            self.texture.dimensions(),
+            self.texture.pixels().len(),
+        )
+    }
+
+    pub fn source_mesh_bounds(&self) -> [(f32, f32); 3] {
+        let mut bounds = [(f32::INFINITY, f32::NEG_INFINITY); 3];
+        for point in self.mesh.tris.iter().flat_map(|triangle| &triangle.p) {
+            for ((min, max), value) in bounds.iter_mut().zip([point.x, point.y, point.z]) {
+                *min = min.min(value);
+                *max = max.max(value);
+            }
+        }
+        bounds
+    }
+
     pub fn render(&mut self, frame: &mut [u8]) -> Result<(), LayoutError> {
+        self.render_frame::<false>(frame).map(|_| ())
+    }
+
+    pub fn render_counted(&mut self, frame: &mut [u8]) -> Result<usize, LayoutError> {
+        self.render_frame::<true>(frame)
+    }
+
+    fn render_frame<const COUNT: bool>(&mut self, frame: &mut [u8]) -> Result<usize, LayoutError> {
         let mut target = RenderTarget::new(self.extent, frame, &mut self.depth_buffer)?;
         let (width, height) = self.texture.dimensions();
         let texture = TextureView::new(width, height, self.texture.pixels())?;
         target.clear();
-        render_mesh(
-            &mut target,
-            &self.mesh,
-            self.camera.position,
-            self.camera.look_direction(),
-            &self.projection,
-            &self.world,
-            texture,
-        );
-        Ok(())
+        let position = self.camera.position;
+        let direction = self.camera.look_direction();
+        if COUNT {
+            Ok(render_mesh_with_count::<true>(
+                &mut target, &self.mesh, position, direction, &self.projection, &self.world, texture,
+            ))
+        } else {
+            render_mesh(
+                &mut target, &self.mesh, position, direction, &self.projection, &self.world, texture,
+            );
+            Ok(0)
+        }
     }
 }

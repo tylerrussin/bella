@@ -25,7 +25,19 @@ pub fn render_mesh(
     mat_world: &Mat4x4,
     texture: TextureView<'_>,
 ) {
+    render_mesh_with_count::<false>(target, mesh, camera, look_dir, projection, mat_world, texture);
+}
 
+pub fn render_mesh_with_count<const COUNT: bool>(
+    target: &mut RenderTarget<'_>,
+    mesh: &Mesh,
+    camera: Vec3,
+    look_dir: Vec3,
+    projection: &Projection,
+    mat_world: &Mat4x4,
+    texture: TextureView<'_>,
+) -> usize {
+    let mut post_clip = 0;
     let (width, height) = target.dimensions();
     let v_target = camera + look_dir;
 
@@ -232,9 +244,14 @@ pub fn render_mesh(
             n_new_triangles = list_triangles.len();
         }
 
+        if COUNT {
+            post_clip += list_triangles.len();
+        }
+
         // Fill and optionally draw triangle edges
         for t in &list_triangles {
             fill_triangle(target, t, texture);
         }
     }
+    post_clip
 }

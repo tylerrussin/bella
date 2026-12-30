@@ -9,6 +9,7 @@ mod presentation;
 mod recovery;
 #[cfg(target_os = "linux")]
 mod relative_motion;
+mod timing;
 
 #[cfg(test)]
 mod tests;
@@ -19,6 +20,7 @@ use app::{App, CaptureMode, DemoConfig, HostAction};
 
 use presentation::{Change, Presentation, SurfaceState};
 use recovery::{Failure, Recovery, checked, native};
+use timing::{Attempt, Redraw};
 
 use winit::{
     event::{
@@ -154,6 +156,26 @@ fn apply_action(
     None
 }
 
+fn apply_timed_action(
+    cursor: &impl Cursor,
+    app: &mut App,
+    clock: &mut FrameClock,
+    timing: &mut Option<Attempt>,
+    action: HostAction,
+) -> Option<ControlFlow> {
+    if action == HostAction::Exit {
+        timing::abort(timing, "exit requested");
+    }
+    let capture_requested = action == HostAction::Capture;
+    let flow = apply_action(cursor, app, clock, action);
+    if capture_requested && app.capture_mode().is_none() {
+        timing::abort(timing, "cursor capture failed");
+    } else if matches!(flow, Some(ControlFlow::ExitWithCode(_))) {
+        timing::abort(timing, "native cursor operation failed");
+    }
+    flow
+}
+
 fn display_exit(cursor: &impl Cursor, app: &mut App, diagnostic: &str) -> ControlFlow {
     eprintln!("{diagnostic}");
     app.exit();
@@ -167,21 +189,38 @@ fn main() {
 
     let extent = renderer::Extent::default();
     let (width, height) = extent.dimensions();
+    let mut timing = Attempt::from_env().unwrap_or_else(|error| {
+        eprintln!("Timing capture setup failed: {error}");
+        std::process::exit(1);
+    });
+    let demo = DemoConfig::reference(".");
+    if let Some(attempt) = &mut timing {
+        attempt.before_load(&demo);
+    }
 
-    let mut app = match App::new(extent, &DemoConfig::reference(".")) {
+    let mut app = match App::new(extent, &demo) {
         Ok(app) => app,
         Err(error) => {
+            timing::abort(&mut timing, &format!("asset startup failed: {error}"));
             eprintln!("Startup failed: {error}");
             std::process::exit(1);
         }
     };
+
+    if let Some(attempt) = &mut timing
+        && let Err(error) = attempt.after_load(&demo, &app, extent)
+    {
+        timing::abort(&mut timing, &error);
+    }
 
     // winit may consume WAYLAND_SOCKET when it opens the display.
     #[cfg(target_os = "linux")]
     let inherited_socket = std::env::var_os("WAYLAND_SOCKET").is_some();
     let event_loop = native("Window event loop creation", EventLoop::new)
         .unwrap_or_else(|error| {
-            eprintln!("{}", error.diagnostic(extent, None, "winit"));
+            let diagnostic = error.diagnostic(extent, None, "winit");
+            timing::abort(&mut timing, &diagnostic);
+            eprintln!("{diagnostic}");
             std::process::exit(1);
         });
     #[cfg(target_os = "linux")]
@@ -202,7 +241,9 @@ fn main() {
         );
     let window = checked("Window creation", || builder.build(&event_loop))
         .unwrap_or_else(|error| {
-            eprintln!("{}", error.diagnostic(extent, None, backend));
+            let diagnostic = error.diagnostic(extent, None, backend);
+            timing::abort(&mut timing, &diagnostic);
+            eprintln!("{diagnostic}");
             std::process::exit(1);
         });
 
@@ -217,6 +258,11 @@ fn main() {
             }
             let was_drawable = surface.drawable();
             let change = surface.event(&event, || window.inner_size(), || window.is_minimized());
+            if timing.as_ref().is_some_and(Attempt::active)
+                && let Some(reason) = timing::interruption(&event, &change)
+            {
+                timing::abort(&mut timing, reason);
+            }
             let cursor = NativeCursor {
                 drawable: surface.drawable(),
                 window: &window,
@@ -229,7 +275,7 @@ fn main() {
                 Change::Keep => {}
                 Change::Pause => {
                     let action = app.suspend_navigation();
-                    if let Some(flow) = apply_action(&cursor, &mut app, &mut clock, action) {
+                    if let Some(flow) = apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action) {
                         *control_flow = flow;
                         return;
                     }
@@ -244,8 +290,9 @@ fn main() {
                             .map(|new| display = Some(new)),
                     };
                     if let Err(error) = result {
-                        *control_flow = display_exit(&cursor, &mut app,
-                            &error.diagnostic(extent, Some(size), backend));
+                        let diagnostic = error.diagnostic(extent, Some(size), backend);
+                        timing::abort(&mut timing, &diagnostic);
+                        *control_flow = display_exit(&cursor, &mut app, &diagnostic);
                         return;
                     }
                     if *control_flow == ControlFlow::Poll {
@@ -255,9 +302,11 @@ fn main() {
             }
 
             match event {
+                Event::LoopDestroyed => timing::abort(&mut timing, "native event loop ended"),
+
                 Event::NewEvents(StartCause::Init) if window.has_focus() => {
                     let action = app.handle_window_event(&WindowEvent::Focused(true));
-                    if let Some(flow) = apply_action(&cursor, &mut app, &mut clock, action) {
+                    if let Some(flow) = apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action) {
                         *control_flow = flow;
                     }
                 }
@@ -274,7 +323,7 @@ fn main() {
                     ..
                 } => {
                     let action = app.handle_window_event(&event);
-                    if let Some(flow) = apply_action(&cursor, &mut app, &mut clock, action) {
+                    if let Some(flow) = apply_timed_action(&cursor, &mut app, &mut clock, &mut timing, action) {
                         *control_flow = flow;
                     }
                 }
@@ -282,23 +331,85 @@ fn main() {
                 Event::Suspended | Event::Resumed => clock.reset(),
 
                 Event::MainEventsCleared if *control_flow == ControlFlow::Poll => {
-                    app.update(clock.tick(Instant::now()));
+                    let elapsed = clock.tick(Instant::now());
+                    if let Some(attempt) = timing.as_mut().filter(|attempt| attempt.sampling()) {
+                        let start = Instant::now();
+                        app.update(elapsed);
+                        if let Err(error) = attempt.update(start, Instant::now()) {
+                            timing::abort(&mut timing, error);
+                        }
+                    } else {
+                        app.update(elapsed);
+                    }
 
                     window.request_redraw();
                 }
 
                 Event::RedrawRequested(_) if *control_flow == ControlFlow::Poll => {
                     let Some(display) = &mut display else { return };
-                    let frame = display.pixels.frame_mut();
-
-                    if let Err(error) = app.render(frame) {
-                        let failure = Failure { operation: "CPU frame rendering", cause: format!("{error:?}") };
-                        *control_flow = display_exit(&cursor, &mut app,
-                            &failure.diagnostic(extent, surface.size(), backend));
-                        return;
+                    let mut sample = false;
+                    if let Some(attempt) = &mut timing {
+                        match app.capture_mode().filter(|_| window.has_focus()) {
+                            Some(mode) => match attempt.redraw(&window, display, backend, mode) {
+                                Err(error) => timing::abort(&mut timing, &error),
+                                Ok(Redraw::Warmup) => {}
+                                Ok(Redraw::Sample) => sample = true,
+                                Ok(Redraw::Complete) => {
+                                    if let Err(error) = attempt.confirm_surface(&window) {
+                                        timing::abort(&mut timing, error);
+                                    } else if let Some(attempt) = timing.take() {
+                                        attempt.finish();
+                                    }
+                                }
+                            },
+                            None if attempt.active() => {
+                                timing::abort(&mut timing, "focus or cursor capture lost");
+                            }
+                            None => {}
+                        }
                     }
 
-                    let result = native("Presentation", || display.present()).and_then(|result| {
+                    let frame = display.pixels.frame_mut();
+                    let render_start = sample.then(Instant::now);
+                    let rendered = if sample {
+                        app.render_counted(frame)
+                    } else {
+                        app.render(frame).map(|()| 0)
+                    };
+                    let render_end = sample.then(Instant::now);
+                    let post_clip = match rendered {
+                        Ok(count) => count,
+                        Err(error) => {
+                            let failure = Failure { operation: "CPU frame rendering", cause: format!("{error:?}") };
+                            let diagnostic = failure.diagnostic(extent, surface.size(), backend);
+                            timing::abort(&mut timing, &diagnostic);
+                            *control_flow = display_exit(&cursor, &mut app, &diagnostic);
+                            return;
+                        }
+                    };
+
+                    let mut present_elapsed = None;
+                    let present = native("Presentation", || {
+                        display.present(sample.then_some(&mut present_elapsed))
+                    });
+                    match (&present, timing.as_mut()) {
+                        (Ok(Ok(())), Some(attempt)) => {
+                            if let Some((start, end)) = render_start.zip(render_end)
+                                && let Err(error) = attempt.frame(start, end, present_elapsed, post_clip)
+                            {
+                                timing::abort(&mut timing, error);
+                            }
+                        }
+                        (Ok(Err(error)), Some(_)) => {
+                            timing::abort(&mut timing, &format!("presentation failed: {error}"));
+                        }
+                        (Err(error), Some(_)) => {
+                            let diagnostic = error.diagnostic(extent, surface.size(), backend);
+                            timing::abort(&mut timing, &diagnostic);
+                        }
+                        (_, None) => {}
+                    }
+                    let result = present.and_then(|result| {
                         recovery.finish(result, Instant::now(), || {
                             let size = surface.recovery_size(
                                 window.inner_size(), window.is_minimized() == Some(true),
