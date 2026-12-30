@@ -2,7 +2,7 @@
 
 Milestone: M3. Gate: G1. Traceability: FR-03.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Implemented on the worker branch, pending integration review. See [CE-014 evidence](../EVIDENCE/ce-014-focus.md).
 
 Dependencies: [CE-002](CE-002-g1-behavior-decisions.md), [CE-013](CE-013-deterministic-demo-update.md)
 
