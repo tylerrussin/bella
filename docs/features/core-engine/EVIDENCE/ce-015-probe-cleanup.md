@@ -74,3 +74,30 @@ Binding a local Unix listener for a simulated compositor returned
 and warning disappearance therefore remain for a serial host smoke check. No
 window was opened in this worker. Actual capture, pointer visibility, edge-free
 motion, native exit behavior and gate acceptance remain CE-022 and G1 work.
+
+## Executable pinning after independent review
+
+The independent reviewer reproduced a recapture failure after the executing
+file's original pathname had been unlinked. The initial probe launch resolved
+that pathname via `std::env::current_exe()`. During an update the name can
+disappear or refer to a different image. Source
+`a5819ab05f52e527f0004ee3962d3c46b6855c90` passes Linux's
+`/proc/self/exe` link directly to the probe command, so the kernel executes
+the image already running even after an unlink. An inaccessible proc link
+produces the existing launch-failure diagnostic and inactive capture.
+
+The regression starts a second process through a temporary hard link to the
+test executable. That process unlinks its own launch name before re-executing
+through the same command builder used in production. The nested process must
+return the reserved support status. Temporarily restoring the
+`current_exe()` command made the regression fail. Restoring the live link
+made it pass.
+
+With `CARGO_TARGET_DIR` unset, the full verifier passed 90 tests and the
+required checks. Warning counts matched the first verification. Explicit
+`rustfmt --edition 2024 --check src/relative_motion.rs src/tests.rs` and
+`git diff --check` passed. The pinned build's debug executable SHA-256 was
+`8cd76595e9e2db370c13957299e30613a98a3ccfa63a9a8bdf331d8d6f20030e`.
+The regression exercised process execution without a compositor or window.
+A successful live registry query and the absence of the original warning
+still require host observation.
