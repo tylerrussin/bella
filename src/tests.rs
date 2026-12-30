@@ -1155,13 +1155,16 @@ mod ce013 {
     };
 
     fn demo() -> App {
-        App::new(Extent::new(8, 6).unwrap(), &DemoConfig::reference(".")).unwrap()
+        let mut app = App::new(Extent::new(8, 6).unwrap(), &DemoConfig::reference(".")).unwrap();
+        app.handle_window_event(&winit::event::WindowEvent::Focused(true));
+        app.capture_result(true);
+        app
     }
 
     #[test]
     fn elapsed_is_bounded_and_excess_is_discarded() {
         let mut app = demo();
-        app.input_mut().handle_key(W, Pressed);
+        app.handle_key(W, Pressed, false);
         for (elapsed, z) in [
             (Duration::ZERO, 0.0),
             (Duration::from_millis(20), 0.1),
@@ -1182,20 +1185,20 @@ mod ce013 {
             delta: (0.0, -800.0),
         });
         for key in [W, A, S, D] {
-            app.input_mut().handle_key(key, Pressed);
+            app.handle_key(key, Pressed, false);
         }
         let step = Duration::from_millis(50);
         app.update(step);
         close(app.camera().pitch, 1.5);
         same_position(app.camera().position, Vec3::new(0.0, 1.7, 0.0));
         for (first, second) in [(S, A), (W, D)] {
-            app.input_mut().handle_key(first, Released);
-            app.input_mut().handle_key(second, Released);
+            app.handle_key(first, Released, false);
+            app.handle_key(second, Released, false);
             app.update(step);
             same_position(app.camera().position, Vec3::new(0.25, 1.7, 0.25));
         }
-        app.input_mut().handle_key(S, Pressed);
-        app.input_mut().handle_key(A, Pressed);
+        app.handle_key(S, Pressed, false);
+        app.handle_key(A, Pressed, false);
         app.update(step);
         same_position(app.camera().position, Vec3::new(0.0, 1.7, 0.0));
     }
@@ -1204,7 +1207,7 @@ mod ce013 {
     fn look_is_consumed_once_before_movement_independently_of_elapsed() {
         let run = |elapsed| {
             let mut app = demo();
-            app.input_mut().handle_key(W, Pressed);
+            app.handle_key(W, Pressed, false);
             for delta in [(20.0, 40.0), (80.0, 160.0)] {
                 app.handle_device_event(&DeviceEvent::MouseMotion { delta });
             }
@@ -1326,5 +1329,141 @@ fn ce008_mesh_clips_crossing_triangle_at_configured_near() {
         if !visible_base {
             assert!(depth.iter().all(|z| z.is_infinite()));
         }
+    }
+}
+
+mod ce014 {
+    use super::*;
+    use crate::app::{
+        App, DemoConfig,
+        HostAction::{Capture, Exit, None, Release},
+    };
+    use std::time::Duration;
+    use winit::event::{
+        ElementState::{Pressed, Released},
+        VirtualKeyCode::{A, D, Escape, S, W},
+        WindowEvent::{CloseRequested, Focused},
+    };
+
+    fn demo() -> App {
+        App::new(Extent::new(8, 6).unwrap(), &DemoConfig::reference(".")).unwrap()
+    }
+
+    fn motion(app: &mut App) {
+        app.handle_device_event(&DeviceEvent::MouseMotion {
+            delta: (80.0, -40.0),
+        });
+    }
+
+    fn unchanged(app: &mut App) {
+        app.update(Duration::MAX);
+        same_position(app.camera().position, Vec3::new(0.0, 1.7, 0.0));
+        close(app.camera().yaw, 0.0);
+        close(app.camera().pitch, 0.0);
+    }
+
+    #[test]
+    fn clearing_motion_and_held_keys_preserves_release_requirements() {
+        use crate::input::MovementKey;
+        let mut input = InputState::new();
+        for key in [W, A, S, D] {
+            input.handle_key(key, Pressed, false, true);
+        }
+        input.handle_device_event(&DeviceEvent::MouseMotion { delta: (1.0, -2.0) });
+        input.clear();
+        input.handle_key(W, Released, true, false);
+        input.handle_key(W, Pressed, false, true);
+        assert_eq!(input.take_mouse_delta(), (0.0, 0.0));
+        for key in [input.forward, input.backward, input.left, input.right] {
+            assert!(key == MovementKey::AwaitRelease);
+        }
+    }
+
+    #[test]
+    fn focus_loss_discards_queued_input_and_requires_recapture() {
+        let mut app = demo();
+        assert_eq!(app.handle_window_event(&Focused(true)), Capture);
+        app.capture_result(true);
+        app.handle_key(W, Pressed, false);
+        motion(&mut app);
+        assert_eq!(app.handle_window_event(&Focused(false)), Release);
+        assert_eq!(app.left_press(), None);
+        motion(&mut app);
+        unchanged(&mut app);
+        assert_eq!(app.handle_window_event(&Focused(true)), None);
+        assert_eq!(app.handle_window_event(&Focused(true)), None);
+        motion(&mut app);
+        unchanged(&mut app);
+        assert_eq!(app.left_press(), Capture);
+        motion(&mut app);
+        unchanged(&mut app);
+        app.capture_result(true);
+        unchanged(&mut app);
+        motion(&mut app);
+        app.update(Duration::ZERO);
+        close(app.camera().yaw, -0.2);
+        close(app.camera().pitch, 0.1);
+    }
+
+    #[test]
+    fn each_held_key_needs_a_real_release_then_fresh_press() {
+        for (key, x, z) in [
+            (W, 0.0, 0.25),
+            (S, 0.0, -0.25),
+            (A, -0.25, 0.0),
+            (D, 0.25, 0.0),
+        ] {
+            let mut app = demo();
+            assert_eq!(app.handle_window_event(&Focused(true)), Capture);
+            app.capture_result(true);
+            app.handle_key(key, Pressed, false);
+            app.handle_window_event(&Focused(false));
+            app.handle_key(key, Released, true);
+            app.handle_window_event(&Focused(true));
+            app.handle_key(key, Pressed, true);
+            assert_eq!(app.left_press(), Capture);
+            app.capture_result(true);
+            unchanged(&mut app);
+            for _ in 0..2 {
+                app.handle_key(key, Pressed, false);
+                unchanged(&mut app);
+            }
+            app.handle_key(key, Released, false);
+            app.handle_key(key, Pressed, false);
+            app.update(Duration::MAX);
+            same_position(app.camera().position, Vec3::new(x, 1.7, z));
+        }
+    }
+
+    #[test]
+    fn inactive_and_synthetic_presses_block_repeats_until_release() {
+        let mut app = demo();
+        assert_eq!(app.handle_window_event(&Focused(true)), Capture);
+        app.capture_result(false);
+        app.handle_key(W, Pressed, false);
+        app.handle_key(A, Pressed, false);
+        app.handle_key(A, Released, false);
+        assert_eq!(app.left_press(), Capture);
+        app.capture_result(true);
+        app.handle_key(D, Pressed, true);
+        app.handle_key(D, Pressed, false);
+        app.handle_key(W, Pressed, false);
+        unchanged(&mut app);
+        app.handle_key(A, Pressed, false);
+        app.update(Duration::MAX);
+        same_position(app.camera().position, Vec3::new(-0.25, 1.7, 0.0));
+    }
+
+    #[test]
+    fn focus_loss_invalidates_pending_capture_and_exit_stays_available() {
+        let mut app = demo();
+        assert_eq!(app.handle_window_event(&Focused(true)), Capture);
+        assert_eq!(app.handle_window_event(&Focused(false)), Release);
+        app.capture_result(true);
+        motion(&mut app);
+        app.handle_key(W, Pressed, false);
+        unchanged(&mut app);
+        assert_eq!(app.handle_key(Escape, Pressed, false), Exit);
+        assert_eq!(app.handle_window_event(&CloseRequested), Exit);
     }
 }

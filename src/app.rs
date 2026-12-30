@@ -5,13 +5,14 @@ use std::path::{Path, PathBuf};
 use winit::event::{
     DeviceEvent,
     ElementState,
+    MouseButton,
     VirtualKeyCode,
     WindowEvent,
 };
 
 use crate::camera::Camera;
 use crate::geometry::Mesh;
-use crate::input::InputState;
+use crate::input::{InputState, MovementKey};
 use crate::loader::texture::{Texture, TextureError, load_texture};
 use crate::loader::{load_obj, obj::ObjError};
 use crate::math::mat4::{identity, Mat4x4, Projection};
@@ -77,12 +78,30 @@ impl std::error::Error for StartupError {
     }
 }
 
+#[derive(Debug, PartialEq)]
+pub enum HostAction {
+    None,
+    Capture,
+    Release,
+    Exit,
+}
+
+#[derive(PartialEq)]
+enum Navigation {
+    Startup,
+    Unfocused,
+    WaitingForClick,
+    CapturePending,
+    Active,
+}
+
 pub struct App {
     extent: Extent,
 
     mesh: Mesh,
     camera: Camera,
     input: InputState,
+    navigation: Navigation,
 
     projection: Projection,
     depth_buffer: Vec<f32>,
@@ -128,6 +147,7 @@ impl App {
             mesh,
             camera,
             input: InputState::new(),
+            navigation: Navigation::Startup,
 
             projection,
             depth_buffer,
@@ -141,41 +161,77 @@ impl App {
         })
     }
 
-    pub fn handle_device_event(
-        &mut self,
-        event: &DeviceEvent,
-    ) {
-        self.input.handle_device_event(event);
+    pub fn handle_device_event(&mut self, event: &DeviceEvent) {
+        if self.navigation == Navigation::Active {
+            self.input.handle_device_event(event);
+        }
     }
 
-    pub fn handle_window_event(
-        &mut self,
-        event: &WindowEvent,
-    ) -> bool {
-        // Return true if the application should exit.
+    pub fn handle_window_event(&mut self, event: &WindowEvent) -> HostAction {
         match event {
-            WindowEvent::CloseRequested => {
-                return true;
-            }
-
-            WindowEvent::KeyboardInput {
-                input: key_input,
-                ..
-            } => {
-                if key_input.virtual_keycode
-                    == Some(VirtualKeyCode::Escape)
-                    && key_input.state == ElementState::Pressed
-                {
-                    return true;
+            WindowEvent::CloseRequested => HostAction::Exit,
+            WindowEvent::KeyboardInput { input, is_synthetic, .. } => {
+                match input.virtual_keycode {
+                    Some(code) => self.handle_key(code, input.state, *is_synthetic),
+                    None => HostAction::None,
                 }
             }
-
-            _ => {}
+            WindowEvent::Focused(false) => {
+                self.input.clear();
+                self.navigation = Navigation::Unfocused;
+                HostAction::Release
+            }
+            WindowEvent::Focused(true) if self.navigation == Navigation::Startup => {
+                self.request_capture()
+            }
+            WindowEvent::Focused(true) if self.navigation == Navigation::Unfocused => {
+                self.navigation = Navigation::WaitingForClick;
+                HostAction::None
+            }
+            WindowEvent::MouseInput {
+                button: MouseButton::Left,
+                state: ElementState::Pressed,
+                ..
+            } => self.left_press(),
+            _ => HostAction::None,
         }
+    }
 
-        self.input.handle_window_event(event);
+    pub fn handle_key(
+        &mut self,
+        code: VirtualKeyCode,
+        state: ElementState,
+        synthetic: bool,
+    ) -> HostAction {
+        if code == VirtualKeyCode::Escape && state == ElementState::Pressed {
+            return HostAction::Exit;
+        }
+        self.input.handle_key(code, state, synthetic, self.navigation == Navigation::Active);
+        HostAction::None
+    }
 
-        false
+    pub fn left_press(&mut self) -> HostAction {
+        if self.navigation == Navigation::WaitingForClick {
+            self.request_capture()
+        } else {
+            HostAction::None
+        }
+    }
+
+    fn request_capture(&mut self) -> HostAction {
+        self.navigation = Navigation::CapturePending;
+        HostAction::Capture
+    }
+
+    pub fn capture_result(&mut self, captured: bool) {
+        if self.navigation == Navigation::CapturePending {
+            self.input.clear();
+            self.navigation = if captured {
+                Navigation::Active
+            } else {
+                Navigation::WaitingForClick
+            };
+        }
     }
 
     #[cfg(test)]
@@ -183,13 +239,12 @@ impl App {
         &self.camera
     }
 
-    #[cfg(test)]
-    pub fn input_mut(&mut self) -> &mut InputState {
-        &mut self.input
-    }
-
     /// Duration excludes negative and non-finite input. Discard time beyond 50 ms.
     pub fn update(&mut self, elapsed: Duration) {
+        if self.navigation != Navigation::Active {
+            return;
+        }
+
         // Mouse look
         let (mouse_dx, mouse_dy) =
             self.input.take_mouse_delta();
@@ -206,22 +261,22 @@ impl App {
         let dt = elapsed.min(Duration::from_millis(50)).as_secs_f32();
         let distance = self.movement_speed * dt;
 
-        if self.input.forward {
+        if self.input.forward == MovementKey::Held {
             self.camera.position =
                 self.camera.position + forward * distance;
         }
 
-        if self.input.backward {
+        if self.input.backward == MovementKey::Held {
             self.camera.position =
                 self.camera.position - forward * distance;
         }
 
-        if self.input.right {
+        if self.input.right == MovementKey::Held {
             self.camera.position =
                 self.camera.position + right * distance;
         }
 
-        if self.input.left {
+        if self.input.left == MovementKey::Held {
             self.camera.position =
                 self.camera.position - right * distance;
         }

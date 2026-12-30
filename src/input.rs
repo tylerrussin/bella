@@ -1,48 +1,68 @@
-use winit::event::{
-    DeviceEvent,
-    ElementState,
-    VirtualKeyCode,
-    WindowEvent,
-};
+use winit::event::{DeviceEvent, ElementState, VirtualKeyCode};
 
+#[derive(Default, PartialEq)]
+pub enum MovementKey {
+    #[default]
+    Ready,
+    Held,
+    AwaitRelease,
+}
+
+#[derive(Default)]
 pub struct InputState {
-    pub forward: bool,
-    pub backward: bool,
-    pub left: bool,
-    pub right: bool,
-
-    pub mouse_dx: f32,
-    pub mouse_dy: f32,
+    pub forward: MovementKey,
+    pub backward: MovementKey,
+    pub left: MovementKey,
+    pub right: MovementKey,
+    mouse_dx: f32,
+    mouse_dy: f32,
 }
 
 impl InputState {
     pub fn new() -> Self {
-        Self {
-            forward: false,
-            backward: false,
-            left: false,
-            right: false,
-
-            mouse_dx: 0.0,
-            mouse_dy: 0.0,
-        }
+        Self::default()
     }
 
-    pub fn handle_window_event(&mut self, event: &WindowEvent) {
-        if let WindowEvent::KeyboardInput { input, .. } = event {
-            if let Some(keycode) = input.virtual_keycode {
-                self.handle_key(keycode, input.state);
+    pub fn clear(&mut self) {
+        for key in [
+            &mut self.forward,
+            &mut self.backward,
+            &mut self.left,
+            &mut self.right,
+        ] {
+            if *key == MovementKey::Held {
+                *key = MovementKey::AwaitRelease;
             }
         }
+        self.take_mouse_delta();
     }
 
-    pub fn handle_key(&mut self, keycode: VirtualKeyCode, state: ElementState) {
-        let pressed = state == ElementState::Pressed;
-        match keycode {
-            VirtualKeyCode::W => self.forward = pressed,
-            VirtualKeyCode::S => self.backward = pressed,
-            VirtualKeyCode::A => self.left = pressed,
-            VirtualKeyCode::D => self.right = pressed,
+    pub fn handle_key(
+        &mut self,
+        keycode: VirtualKeyCode,
+        state: ElementState,
+        synthetic: bool,
+        active: bool,
+    ) {
+        let key = match keycode {
+            VirtualKeyCode::W => &mut self.forward,
+            VirtualKeyCode::S => &mut self.backward,
+            VirtualKeyCode::A => &mut self.left,
+            VirtualKeyCode::D => &mut self.right,
+            _ => return,
+        };
+
+        // winit 0.28 has no repeat flag. Only a real release rearms a held key.
+        match state {
+            ElementState::Released if !synthetic => *key = MovementKey::Ready,
+            ElementState::Released if *key == MovementKey::Held => *key = MovementKey::AwaitRelease,
+            ElementState::Pressed if *key == MovementKey::Ready => {
+                *key = if active && !synthetic {
+                    MovementKey::Held
+                } else {
+                    MovementKey::AwaitRelease
+                };
+            }
             _ => {}
         }
     }

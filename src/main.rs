@@ -11,13 +11,13 @@ mod tests;
 
 use std::time::{Duration, Instant};
 
-use app::{App, DemoConfig};
+use app::{App, DemoConfig, HostAction};
 
 use pixels::{Pixels, SurfaceTexture};
 
 use winit::{
     event::{
-        Event,
+        Event, WindowEvent,
     },
     event_loop::{
         ControlFlow,
@@ -25,7 +25,7 @@ use winit::{
     },
     window::{
         CursorGrabMode,
-        WindowBuilder,
+        Window, WindowBuilder,
     },
 };
 
@@ -43,6 +43,37 @@ impl FrameClock {
         self.previous.replace(now)
             .map_or(Duration::ZERO, |previous| now.saturating_duration_since(previous))
     }
+}
+
+fn dispatch(
+    window: &Window,
+    app: &mut App,
+    clock: &mut FrameClock,
+    event: &WindowEvent,
+) -> Option<ControlFlow> {
+    match app.handle_window_event(event) {
+        HostAction::None => {}
+        HostAction::Capture => {
+            clock.reset();
+            let size = window.inner_size();
+            let captured = size.width > 0 && size.height > 0 && window
+                .set_cursor_grab(CursorGrabMode::Locked)
+                .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
+                .is_ok();
+            window.set_cursor_visible(!captured);
+            app.capture_result(captured);
+        }
+        HostAction::Release => {
+            clock.reset();
+            window.set_cursor_visible(true);
+            if let Err(error) = window.set_cursor_grab(CursorGrabMode::None) {
+                eprintln!("Cursor release failed: {error}");
+                return Some(ControlFlow::ExitWithCode(1));
+            }
+        }
+        HostAction::Exit => return Some(ControlFlow::Exit),
+    }
+    None
 }
 
 fn main() {
@@ -70,17 +101,6 @@ fn main() {
         .build(&event_loop)
         .unwrap();
 
-    window
-        .set_cursor_grab(CursorGrabMode::Locked)
-        .or_else(|_| {
-            window.set_cursor_grab(
-                CursorGrabMode::Confined
-            )
-        })
-        .ok();
-
-    window.set_cursor_visible(false);
-
     let surface_texture =
         SurfaceTexture::new(width, height, &window);
 
@@ -93,6 +113,9 @@ fn main() {
         .unwrap();
 
     let mut clock = FrameClock::default();
+    if window.has_focus() {
+        dispatch(&window, &mut app, &mut clock, &WindowEvent::Focused(true));
+    }
     event_loop.run(
         move |event, _, control_flow| {
             *control_flow = ControlFlow::Poll;
@@ -109,9 +132,8 @@ fn main() {
                     event,
                     ..
                 } => {
-                    if app.handle_window_event(&event) {
-                        *control_flow =
-                            ControlFlow::Exit;
+                    if let Some(flow) = dispatch(&window, &mut app, &mut clock, &event) {
+                        *control_flow = flow;
                     }
                 }
 
