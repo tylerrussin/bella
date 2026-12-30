@@ -111,8 +111,9 @@ no sort despite `avg_z` and a sorting comment. The final raster stage scans each
 clamped bounding box in row order and tests barycentric weights at `(x+0.5,y+0.5)`.
 
 Coverage uses all three weights >=0, with no top-left ownership rule. Projected
-area magnitude <1e-6 is rejected. Screen clipping currently uses maximum x/y of
-width−1/height−1; the audit confirms this excludes the last pixel centers.
+area magnitude <1e-6 is rejected. Geometric screen clipping uses [0,width] × [0,height]. Integer raster sample
+bounds remain width−1/height−1, with centers at x+0.5,y+0.5; this includes the
+final row, column and pixel.
 
 ## Mathematical contracts
 
@@ -266,7 +267,15 @@ release/show and resets the host clock. Focus return alone stays inactive until
 left-click capture succeeds. Held, inactive and synthetic presses require a real
 release before a fresh active press; if a release was missed while away, one
 extra press/release may be needed. Host focus events dispatch through the same
-headless-tested state transitions. Full capture diagnostics/modes are CE-015;
+headless-tested state transitions. The host records Locked/Confined acknowledgement, checks actual Wayland relative-pointer
+protocol availability before capture and reports probe/grab failures with visible
+pointer and left-click retry. Linux X11 uses winit XI_RawMotion. A Linux-only direct
+reference to already locked wayland-client 0.29.5 enables the safe registry query.
+Inherited Wayland sockets are conservatively inactive because a separate display
+cannot be verified; connection/registry query is synchronous and may add latency.
+Advertised support does not prove observed edge-free motion. Release failure shows
+the pointer and exits unsuccessfully; explicit exit best-effort releases. Native
+capture/fallback/edge traversal remain CE-022 checks.
 resize/DPI/minimize policy remains CE-016.
 
 The limited OBJ loader separates `load_obj(path)` filesystem opening from
@@ -400,8 +409,8 @@ normalization/cross products, homogeneous translation, camera inverse/basis and
 pitch, mouse consumption, clipping classifications and UV/reciprocal-w
 interpolation, OBJ indices with `tests/fixtures/triangle.obj`, frame clearing,
 depth draw order, degenerate rasterization, and a visible/empty full-pipeline
-frame. It does not start a window or load local demo assets. It does not yet
-prove last-row/column coverage, far rejection, lifecycle reliability, or
+frame. It does not start a window or load local demo assets. It now proves guarded full-pipeline last-row/column coverage. It does not yet
+prove far rejection, native lifecycle reliability, or
 nonuniform-texture perspective recovery through the entire pipeline. Add
 focused deterministic regressions when those behaviors change.
 

@@ -25,3 +25,11 @@ was performed during these integrations. CE-006's limitations remain in force.
 
 | `c3ec1c7` CE-009 | 52 tests and full script passed; independent expanded transform equivalence, identity depth and shared multi-draw depth reviewed. Native visual comparison unavailable. |
 | `9d3372a` CE-024 | 52 tests and full script passed; owner approved Q8 tools, preview and file/dirty rules. Ten tabletop scenarios reviewed; no editor implementation claim. |
+
+## Additional integrated checks
+
+| Revision | Actual verification and review |
+| --- | --- |
+| `765eebd` CE-015 | Full script passed 58 tests. Reviewed actual backend detection, safe Wayland capability probe, narrow existing-version dependency, fake effect ordering, release failure, stale capture actions and input reset. Native effect results remain unverified. |
+| `4684974` CE-010 | Full script passed 61 tests. Original bounds failed two focused cases; corrected bounds cover final row/column and guarded small targets. Preserved all CE-015 regressions during test append conflict resolution. |
+| `e2bc8a4` CE-025 | Full script passed 61 tests. Reviewed source reachability, coordinate and binding traces against agreed contracts. Prototypes stay inactive, compilation/usability explicitly unverified. |
