@@ -2966,3 +2966,218 @@ mod ce019_timing {
         assert_eq!(count, 2);
     }
 }
+
+mod ce020_replay {
+    use super::*;
+    use crate::{
+        app::{App, CaptureMode, DemoConfig, HostAction},
+        replay::{self, Assets},
+        timing::{Capture, Redraw},
+    };
+    use std::{
+        ffi::OsStr,
+        fs,
+        time::{Duration, Instant},
+    };
+    use winit::event::{ElementState, VirtualKeyCode, WindowEvent};
+
+    fn assert_pose(elapsed: Duration, expected: [f32; 4]) {
+        let pose = replay::pose(elapsed);
+        same_position(pose.position, Vec3::point(expected[0], 1.7, expected[1]));
+        assert_eq!(pose.position.w, 1.0);
+        close(pose.yaw, expected[2]);
+        close(pose.pitch, expected[3]);
+    }
+
+    fn fixture() -> (ReferenceTemp, DemoConfig) {
+        let temp = ReferenceTemp::new();
+        let demo = DemoConfig::reference(&temp.0);
+        fs::create_dir_all(demo.mesh_path.parent().unwrap()).unwrap();
+        fs::copy(reference_path("scene.obj"), &demo.mesh_path).unwrap();
+        fs::copy(reference_path("orientation.png"), &demo.texture_path).unwrap();
+        (temp, demo)
+    }
+
+    fn activate(app: &mut App) {
+        assert_eq!(
+            app.handle_window_event(&WindowEvent::Focused(true)),
+            HostAction::Capture
+        );
+        assert!(app.capture_result(Some(CaptureMode::Locked)));
+    }
+
+    #[test]
+    fn ce020_replays_exact_keys_and_interpolates_each_column() {
+        for (seconds, expected) in [
+            (0, [0.0, 0.0, 0.0, 0.0]),
+            (5, [0.0, 5.0, 0.0, -0.35]),
+            (10, [3.0, 5.0, 0.65, -0.2]),
+            (15, [-3.0, 5.0, -0.65, -0.2]),
+            (20, [0.0, 0.0, 0.0, 0.0]),
+            (45, [0.0, 5.0, 0.0, -0.35]),
+            (60, [0.0, 0.0, 0.0, 0.0]),
+        ] {
+            assert_pose(Duration::from_secs(seconds), expected);
+        }
+        for (millis, expected) in [
+            (2_500, [0.0, 2.5, 0.0, -0.175]),
+            (7_500, [1.5, 5.0, 0.325, -0.275]),
+            (12_500, [0.0, 5.0, 0.0, -0.2]),
+            (17_500, [-1.5, 2.5, -0.325, -0.1]),
+            (37_500, [-1.5, 2.5, -0.325, -0.1]),
+        ] {
+            assert_pose(Duration::from_millis(millis), expected);
+        }
+        let before_wrap = Duration::from_secs(20) - Duration::from_nanos(1);
+        assert!(replay::pose(before_wrap).position.z > 0.0);
+        assert!(
+            replay::pose(Duration::from_secs(20) + Duration::from_nanos(1))
+                .position
+                .z
+                > 0.0
+        );
+        let largest = replay::pose(Duration::MAX);
+        assert!(largest.position.x.is_finite() && largest.position.z.is_finite());
+    }
+
+    #[test]
+    fn ce020_rejects_unknown_options_and_requires_an_output_path() {
+        for capture in [false, true] {
+            assert_eq!(replay::requested(None, capture), Ok(false));
+            assert!(replay::requested(Some(OsStr::new("")), capture).is_err());
+            assert!(replay::requested(Some(OsStr::new("reference-v2")), capture).is_err());
+        }
+        let route = Some(OsStr::new("reference-v1"));
+        assert!(replay::requested(route, false).is_err());
+        assert_eq!(replay::requested(route, true), Ok(true));
+    }
+
+    #[test]
+    fn ce020_checks_exact_asset_identity_and_decodes_the_verified_bytes() {
+        let (_temp, demo) = fixture();
+        let assets = Assets::load(&demo).unwrap();
+        let mut mesh = fs::read(&demo.mesh_path).unwrap();
+        mesh[0] ^= 1;
+        fs::write(&demo.mesh_path, &mesh).unwrap();
+        let error = Assets::load(&demo).err().unwrap();
+        assert!(error.contains("scene.obj") && error.contains("SHA-256 mismatch"));
+
+        fs::copy(reference_path("scene.obj"), &demo.mesh_path).unwrap();
+        let mut texture = fs::read(&demo.texture_path).unwrap();
+        texture[0] ^= 1;
+        fs::write(&demo.texture_path, &texture).unwrap();
+        let error = Assets::load(&demo).err().unwrap();
+        assert!(error.contains("orientation.png") && error.contains("SHA-256 mismatch"));
+
+        // The replay App consumes only the already verified in-memory pair.
+        fs::remove_file(&demo.mesh_path).unwrap();
+        fs::remove_file(&demo.texture_path).unwrap();
+        let app = App::new_replay(Extent::new(8, 8).unwrap(), &demo, &assets).unwrap();
+        assert_eq!(app.asset_metrics(), (16, (32, 32), 4096));
+        assert_eq!(
+            app.source_mesh_bounds(),
+            [(-6.0, 6.0), (0.0, 5.0), (3.0, 14.0)]
+        );
+    }
+
+    #[test]
+    fn ce020_suppresses_motion_and_keeps_normal_exit_and_focus_input() {
+        let (_temp, demo) = fixture();
+        let assets = Assets::load(&demo).unwrap();
+        let extent = Extent::new(8, 8).unwrap();
+        for (replaying, mut app) in [
+            (false, App::new(extent, &demo).unwrap()),
+            (true, App::new_replay(extent, &demo, &assets).unwrap()),
+        ] {
+            activate(&mut app);
+            assert_eq!(
+                app.handle_key(VirtualKeyCode::W, ElementState::Pressed, false),
+                HostAction::None
+            );
+            app.handle_device_event(&DeviceEvent::MouseMotion { delta: (20.0, 4.0) });
+            app.update(Duration::from_millis(20));
+            if replaying {
+                same_position(app.camera().position, Vec3::point(0.0, 1.7, 0.0));
+                assert_eq!(app.camera().yaw, 0.0);
+                assert_eq!(app.camera().pitch, 0.0);
+            } else {
+                assert!(app.camera().position.z > 0.0);
+                assert!(app.camera().yaw < 0.0);
+                assert!(app.camera().pitch < 0.0);
+            }
+            assert_eq!(
+                app.handle_window_event(&WindowEvent::Focused(false)),
+                HostAction::Release
+            );
+            assert_eq!(
+                app.handle_window_event(&WindowEvent::Focused(true)),
+                HostAction::None
+            );
+            assert_eq!(app.left_press(), HostAction::Capture);
+            assert!(app.capture_result(Some(CaptureMode::Confined)));
+            assert_eq!(
+                app.handle_key(VirtualKeyCode::Escape, ElementState::Pressed, false),
+                HostAction::Exit
+            );
+            assert_eq!(
+                app.handle_window_event(&WindowEvent::CloseRequested),
+                HostAction::Exit
+            );
+        }
+    }
+
+    #[test]
+    fn ce020_restarts_at_row_zero_and_charges_one_update_to_each_sample() {
+        let (_temp, demo) = fixture();
+        let extent = Extent::new(8, 8).unwrap();
+        let assets = Assets::load(&demo).unwrap();
+        let mut app = App::new_replay(extent, &demo, &assets).unwrap();
+        activate(&mut app);
+        let mut capture =
+            Capture::new(Duration::from_secs(10), Duration::from_secs(60), 3).unwrap();
+        let first = Instant::now();
+        let at = |seconds| first + Duration::from_secs(seconds);
+        let warmup_clock = || panic!("warmup should have no measured update");
+        assert_eq!(capture.redraw(at(0)), Ok(Redraw::Warmup));
+        capture.update_replay(&mut app, warmup_clock).unwrap();
+        same_position(app.camera().position, Vec3::point(0.0, 1.7, 0.0));
+        assert_eq!(capture.redraw(at(5)), Ok(Redraw::Warmup));
+        capture.update_replay(&mut app, warmup_clock).unwrap();
+        same_position(app.camera().position, Vec3::point(0.0, 1.7, 5.0));
+        close(app.camera().pitch, -0.35);
+
+        let mut measure = |seconds, update_ns| {
+            assert_eq!(capture.redraw(at(seconds)), Ok(Redraw::Sample));
+            let mut stamps =
+                [at(seconds), at(seconds) + Duration::from_nanos(update_ns)].into_iter();
+            capture
+                .update_replay(&mut app, || stamps.next().unwrap())
+                .unwrap();
+            assert!(stamps.next().is_none());
+            capture
+                .frame(Duration::ZERO, Duration::ZERO, 16, 0)
+                .unwrap();
+            (app.camera().position, app.camera().yaw, app.camera().pitch)
+        };
+        let (position, yaw, pitch) = measure(11, 30);
+        same_position(position, Vec3::point(0.0, 1.7, 0.0));
+        assert_eq!((yaw, pitch), (0.0, 0.0));
+        let (position, _, pitch) = measure(13, 50);
+        same_position(position, Vec3::point(0.0, 1.7, 2.0));
+        close(pitch, -0.14);
+
+        assert_eq!(capture.redraw(at(72)), Ok(Redraw::Complete));
+        assert!(capture.update_replay(&mut app, warmup_clock).is_err());
+        let rows = capture.rows();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(
+            (rows[0].start_ns, rows[0].update_count, rows[0].update_ns),
+            (0, 1, 30)
+        );
+        assert_eq!(
+            (rows[1].start_ns, rows[1].update_count, rows[1].update_ns),
+            (2_000_000_000, 1, 50)
+        );
+        assert_eq!(rows[1].interval_ns, 59_000_000_000);
+    }
+}

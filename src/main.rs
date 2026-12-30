@@ -10,6 +10,7 @@ mod recovery;
 #[cfg(target_os = "linux")]
 mod relative_motion;
 mod timing;
+mod replay;
 
 #[cfg(test)]
 mod tests;
@@ -193,12 +194,24 @@ fn main() {
         eprintln!("Timing capture setup failed: {error}");
         std::process::exit(1);
     });
+    let replaying = timing.as_ref().is_some_and(Attempt::replaying);
     let demo = DemoConfig::reference(".");
+    let assets = replaying.then(|| {
+        replay::Assets::load(&demo).unwrap_or_else(|error| {
+            timing::abort(&mut timing, &error);
+            std::process::exit(1);
+        })
+    });
     if let Some(attempt) = &mut timing {
-        attempt.before_load(&demo);
+        attempt.before_load(&demo, assets.as_ref());
     }
 
-    let mut app = match App::new(extent, &demo) {
+    let app = match &assets {
+        Some(assets) => App::new_replay(extent, &demo, assets),
+        None => App::new(extent, &demo),
+    };
+    drop(assets);
+    let mut app = match app {
         Ok(app) => app,
         Err(error) => {
             timing::abort(&mut timing, &format!("asset startup failed: {error}"));
@@ -211,6 +224,9 @@ fn main() {
         && let Err(error) = attempt.after_load(&demo, &app, extent)
     {
         timing::abort(&mut timing, &error);
+        if replaying {
+            std::process::exit(1);
+        }
     }
 
     // winit may consume WAYLAND_SOCKET when it opens the display.
@@ -331,15 +347,17 @@ fn main() {
                 Event::Suspended | Event::Resumed => clock.reset(),
 
                 Event::MainEventsCleared if *control_flow == ControlFlow::Poll => {
-                    let elapsed = clock.tick(Instant::now());
-                    if let Some(attempt) = timing.as_mut().filter(|attempt| attempt.sampling()) {
-                        let start = Instant::now();
-                        app.update(elapsed);
-                        if let Err(error) = attempt.update(start, Instant::now()) {
-                            timing::abort(&mut timing, error);
+                    if !replaying {
+                        let elapsed = clock.tick(Instant::now());
+                        if let Some(attempt) = timing.as_mut().filter(|attempt| attempt.sampling()) {
+                            let start = Instant::now();
+                            app.update(elapsed);
+                            if let Err(error) = attempt.update(start, Instant::now()) {
+                                timing::abort(&mut timing, error);
+                            }
+                        } else {
+                            app.update(elapsed);
                         }
-                    } else {
-                        app.update(elapsed);
                     }
 
                     window.request_redraw();
@@ -352,13 +370,30 @@ fn main() {
                         match app.capture_mode().filter(|_| window.has_focus()) {
                             Some(mode) => {
                                 let Some(physical) = surface.size() else { return };
-                                match attempt.redraw(&window, display, physical, backend, mode) {
+                                let redraw = attempt.redraw(&window, display, physical, backend, mode)
+                                    .and_then(|phase| {
+                                        if replaying && phase != Redraw::Complete {
+                                            attempt.update_replay(&mut app)?;
+                                        }
+                                        Ok(phase)
+                                    });
+                                match redraw {
                                     Err(error) => timing::abort(&mut timing, &error),
                                     Ok(Redraw::Warmup) => {}
                                     Ok(Redraw::Sample) => sample = true,
                                     Ok(Redraw::Complete) => {
                                         if let Some(attempt) = timing.take() {
-                                            attempt.finish();
+                                            let saved = attempt.finish();
+                                            if replaying {
+                                                app.exit();
+                                                let released = release(&cursor).is_ok();
+                                                *control_flow = if saved && released {
+                                                    ControlFlow::Exit
+                                                } else {
+                                                    ControlFlow::ExitWithCode(1)
+                                                };
+                                                return;
+                                            }
                                         }
                                     }
                                 }

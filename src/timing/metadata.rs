@@ -2,6 +2,7 @@ use crate::{
     app::{App, CaptureMode, DemoConfig},
     presentation::{Presentation, Size},
     renderer::Extent,
+    replay::{self, Assets},
 };
 use std::{
     ffi::OsString,
@@ -126,7 +127,7 @@ fn executable_hash() -> Option<String> {
 }
 
 impl Metadata {
-    pub fn new(mode: &str, warmup: u64, duration: u64) -> Self {
+    pub fn new(mode: &str, warmup: u64, duration: u64, replay: bool, smoke: bool) -> Self {
         let mut metadata = Self {
             fields: Vec::new(),
             missing: Vec::new(),
@@ -135,12 +136,26 @@ impl Metadata {
         };
         metadata.set("schema", "bella-frame-timing-v1");
         metadata.set("mode", mode);
-        metadata.set("route", "live");
+        metadata.set("route", if replay { replay::ID } else { "live" });
+        if replay {
+            metadata.set("route_artifact", replay::ARTIFACT);
+            metadata.set("route_period_ns", replay::PERIOD.as_nanos());
+            metadata.set("route_eye_y", replay::EYE_Y);
+            metadata.set(
+                "route_interpolation",
+                "linear; seconds and [X, Z, yaw, pitch]",
+            );
+            metadata.set("route_keys", format_args!("{:?}", replay::KEYS));
+        }
         metadata.set("warmup_seconds", warmup);
         metadata.set("capture_seconds", duration);
         metadata.set(
             "comparison_status",
-            "instrumentation only; CE-020 replay required",
+            match (replay, smoke) {
+                (true, true) => "smoke only",
+                (true, false) => "protocol replay; requires CE-021 target verification",
+                (false, _) => "instrumentation only; reference-v1 replay required",
+            },
         );
         metadata.set("package_version", env!("CARGO_PKG_VERSION"));
         for (key, value) in [
@@ -199,22 +214,42 @@ impl Metadata {
         metadata
     }
 
-    pub fn before_load(&mut self, demo: &DemoConfig) {
+    pub fn before_load(&mut self, demo: &DemoConfig, assets: Option<&Assets>) {
         self.set("mesh_path", demo.mesh_path.display());
         self.set("texture_path", demo.texture_path.display());
         self.set("vertical_fov_deg", demo.vertical_fov_deg);
         self.set("near", demo.near);
         self.set("far", demo.far);
-        self.asset_hashes = [sha256(&demo.mesh_path), sha256(&demo.texture_path)];
+        self.asset_hashes = if let Some(assets) = assets {
+            let world: [[f32; 4]; 4] = std::array::from_fn(|row| {
+                std::array::from_fn(|column| demo.world.get(row, column))
+            });
+            self.set("world_matrix_row_major", format_args!("{world:?}"));
+            self.set(
+                "asset_verification",
+                "decoded from SHA-256 verified byte snapshots",
+            );
+            assets.hashes().map(|hash| Some(hash.to_owned()))
+        } else {
+            [sha256(&demo.mesh_path), sha256(&demo.texture_path)]
+        };
         self.required("mesh_sha256", self.asset_hashes[0].clone());
         self.required("texture_sha256", self.asset_hashes[1].clone());
     }
 
-    pub fn after_load(&mut self, demo: &DemoConfig, app: &App, extent: Extent) -> usize {
-        let after = [sha256(&demo.mesh_path), sha256(&demo.texture_path)];
-        if self.asset_hashes != after || after.contains(&None) {
-            self.invalid
-                .push("asset hashes unavailable or changed across startup");
+    pub fn after_load(
+        &mut self,
+        demo: &DemoConfig,
+        app: &App,
+        extent: Extent,
+        replay: bool,
+    ) -> usize {
+        if !replay {
+            let after = [sha256(&demo.mesh_path), sha256(&demo.texture_path)];
+            if self.asset_hashes != after || after.contains(&None) {
+                self.invalid
+                    .push("asset hashes unavailable or changed across startup");
+            }
         }
         let (internal_width, internal_height) = extent.dimensions();
         let (submitted, (texture_width, texture_height), texture_bytes) = app.asset_metrics();

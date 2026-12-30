@@ -4,6 +4,7 @@ use crate::{
     app::{App, CaptureMode, DemoConfig},
     presentation::{Change, Presentation, Size},
     renderer::Extent,
+    replay::{self, Assets},
 };
 use metadata::Metadata;
 pub(crate) use metadata::SurfaceFingerprint;
@@ -168,6 +169,24 @@ impl Capture {
         Ok(())
     }
 
+    pub fn update_replay(
+        &mut self,
+        app: &mut App,
+        mut now: impl FnMut() -> Instant,
+    ) -> Result<(), &'static str> {
+        if self.stopped {
+            return Err("capture already stopped");
+        }
+        let measured_start = self.pending.as_ref().map(|_| now());
+        let origin = self.origin.or(self.first).ok_or("replay has not started")?;
+        let start = self.previous.ok_or("missing replay redraw start")?;
+        app.apply_replay_pose(replay::pose(since(start, origin)?));
+        if let Some(measured_start) = measured_start {
+            self.update(since(now(), measured_start)?)?;
+        }
+        Ok(())
+    }
+
     pub fn frame(
         &mut self,
         render: Duration,
@@ -238,31 +257,36 @@ pub struct Attempt {
     capture: Capture,
     metadata: Metadata,
     surface_recorded: bool,
+    replay: bool,
     submitted: usize,
     terminal: bool,
 }
 
 impl Attempt {
     pub fn from_env() -> Result<Option<Self>, String> {
-        let Some(path) = std::env::var_os("BELLA_TIMING_CAPTURE").map(PathBuf::from) else {
-            return Ok(None);
-        };
+        let path = std::env::var_os("BELLA_TIMING_CAPTURE").map(PathBuf::from);
+        let replay = replay::requested(
+            std::env::var_os("BELLA_TIMING_REPLAY").as_deref(),
+            path.is_some(),
+        )?;
+        let Some(path) = path else { return Ok(None) };
         let smoke = match std::env::var_os("BELLA_TIMING_SMOKE") {
             None => false,
             Some(value) if value == "1" => true,
             Some(_) => return Err("BELLA_TIMING_SMOKE must be unset or 1".into()),
         };
-        let (mode, warmup, duration) = if smoke {
-            ("smoke-live", 1, 2)
-        } else {
-            ("protocol-duration-live", 10, 60)
+        let (mode, warmup, duration) = match (replay, smoke) {
+            (true, true) => ("smoke-replay", 1, 2),
+            (true, false) => ("protocol-replay", 10, 60),
+            (false, true) => ("smoke-live", 1, 2),
+            (false, false) => ("protocol-duration-live", 10, 60),
         };
         fs::create_dir(&path).map_err(|error| format!("create {}: {error}", path.display()))?;
         let mut attempt_log = File::create(path.join("attempt.txt"))
             .map_err(|error| format!("create attempt log in {}: {error}", path.display()))?;
         writeln!(attempt_log, "status=started\nmode={mode}")
             .map_err(|error| format!("write attempt log in {}: {error}", path.display()))?;
-        let metadata = Metadata::new(mode, warmup, duration);
+        let metadata = Metadata::new(mode, warmup, duration, replay, smoke);
         let capture = Capture::new(
             Duration::from_secs(warmup),
             Duration::from_secs(duration),
@@ -274,6 +298,7 @@ impl Attempt {
                 capture,
                 metadata,
                 surface_recorded: false,
+                replay,
                 submitted: 0,
                 terminal: false,
             })),
@@ -288,8 +313,12 @@ impl Attempt {
         }
     }
 
-    pub fn before_load(&mut self, demo: &DemoConfig) {
-        self.metadata.before_load(demo);
+    pub fn replaying(&self) -> bool {
+        self.replay
+    }
+
+    pub fn before_load(&mut self, demo: &DemoConfig, assets: Option<&Assets>) {
+        self.metadata.before_load(demo, assets);
     }
 
     pub fn after_load(
@@ -298,7 +327,7 @@ impl Attempt {
         app: &App,
         extent: Extent,
     ) -> Result<(), String> {
-        self.submitted = self.metadata.after_load(demo, app, extent);
+        self.submitted = self.metadata.after_load(demo, app, extent, self.replay);
         self.metadata.validate()
     }
 
@@ -341,6 +370,10 @@ impl Attempt {
         self.capture.update(since(end, start)?)
     }
 
+    pub fn update_replay(&mut self, app: &mut App) -> Result<(), &'static str> {
+        self.capture.update_replay(app, Instant::now)
+    }
+
     pub fn frame(
         &mut self,
         render_start: Instant,
@@ -376,7 +409,7 @@ impl Attempt {
         eprintln!("Timing capture aborted ({}): {reason}", self.path.display());
     }
 
-    pub fn finish(mut self) {
+    pub fn finish(mut self) -> bool {
         let emit = || -> io::Result<()> {
             self.metadata.write(&self.path)?;
             let rows = self.capture.rows();
@@ -391,9 +424,11 @@ impl Attempt {
         };
         if let Err(error) = emit() {
             self.abort(&format!("write capture: {error}"));
+            false
         } else {
             self.terminal = true;
             eprintln!("Timing capture saved in {}", self.path.display());
+            true
         }
     }
 

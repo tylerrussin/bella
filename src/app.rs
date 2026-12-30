@@ -13,12 +13,13 @@ use winit::event::{
 use crate::camera::Camera;
 use crate::geometry::Mesh;
 use crate::input::{InputState, MovementKey};
-use crate::loader::texture::{Texture, TextureError, load_texture};
-use crate::loader::{load_obj, obj::ObjError};
+use crate::loader::texture::{Texture, TextureError, decode_texture, load_texture};
+use crate::loader::{load_obj, obj::{ObjError, parse_obj}};
 use crate::math::mat4::{
     identity, multiply_matrix, rotation_x, rotation_z, translation, Mat4x4, Projection,
 };
 use crate::math::vec3::Vec3;
+use crate::replay::{Assets, Pose};
 use crate::renderer::{
     Extent, LayoutError, RenderTarget, TextureView, render_mesh, render_mesh_with_count,
 };
@@ -119,6 +120,7 @@ pub struct App {
     camera: Camera,
     input: InputState,
     navigation: Navigation,
+    replaying: bool,
 
     projection: Projection,
     depth_buffer: Vec<f32>,
@@ -133,6 +135,18 @@ pub struct App {
 
 impl App {
     pub fn new(extent: Extent, demo: &DemoConfig) -> Result<Self, StartupError> {
+        Self::new_with_assets(extent, demo, None)
+    }
+
+    pub fn new_replay(extent: Extent, demo: &DemoConfig, assets: &Assets) -> Result<Self, StartupError> {
+        Self::new_with_assets(extent, demo, Some(assets))
+    }
+
+    fn new_with_assets(
+        extent: Extent,
+        demo: &DemoConfig,
+        assets: Option<&Assets>,
+    ) -> Result<Self, StartupError> {
         let p = demo.camera_position;
         if ![p.x, p.y, p.z, p.w, demo.camera_yaw, demo.camera_pitch]
             .into_iter().all(f32::is_finite)
@@ -149,8 +163,14 @@ impl App {
         ).ok_or(StartupError::InvalidProjection)?;
 
         // Neither resource nor runtime state is published until both loads succeed.
-        let mesh = load_obj(&demo.mesh_path).map_err(StartupError::Obj)?;
-        let texture = load_texture(&demo.texture_path).map_err(StartupError::Texture)?;
+        let mesh = match assets {
+            Some(assets) => parse_obj(assets.mesh(), &demo.mesh_path),
+            None => load_obj(&demo.mesh_path),
+        }.map_err(StartupError::Obj)?;
+        let texture = match assets {
+            Some(assets) => decode_texture(assets.texture(), &demo.texture_path),
+            None => load_texture(&demo.texture_path),
+        }.map_err(StartupError::Texture)?;
         let mut camera = Camera::new(demo.camera_position);
         camera.yaw = demo.camera_yaw;
         camera.pitch = demo.camera_pitch;
@@ -165,6 +185,7 @@ impl App {
             camera,
             input: InputState::new(),
             navigation: Navigation::Startup,
+            replaying: assets.is_some(),
 
             projection,
             depth_buffer,
@@ -179,7 +200,7 @@ impl App {
     }
 
     pub fn handle_device_event(&mut self, event: &DeviceEvent) {
-        if self.capture_mode().is_some() {
+        if !self.replaying && self.capture_mode().is_some() {
             self.input.handle_device_event(event);
         }
     }
@@ -223,7 +244,9 @@ impl App {
         if code == VirtualKeyCode::Escape && state == ElementState::Pressed {
             return self.exit();
         }
-        self.input.handle_key(code, state, synthetic, self.capture_mode().is_some());
+        if !self.replaying {
+            self.input.handle_key(code, state, synthetic, self.capture_mode().is_some());
+        }
         HostAction::None
     }
 
@@ -284,9 +307,15 @@ impl App {
         &self.camera
     }
 
+    pub fn apply_replay_pose(&mut self, pose: Pose) {
+        self.camera.position = pose.position;
+        self.camera.yaw = pose.yaw;
+        self.camera.pitch = pose.pitch;
+    }
+
     /// Duration excludes negative and non-finite input. Discard time beyond 50 ms.
     pub fn update(&mut self, elapsed: Duration) {
-        if self.capture_mode().is_none() {
+        if self.replaying || self.capture_mode().is_none() {
             return;
         }
 
