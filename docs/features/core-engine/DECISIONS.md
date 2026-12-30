@@ -12,8 +12,8 @@ Q1 selected Ubuntu and the current computer's hardware; Q2 approved new original
 tracked reference assets; Q3 approved inclusive view-space clipping; Q4 approved
 the lifecycle policy with central resolution configuration, relative FPS mouse
 motion and graceful recoverable-error handling. The contracts below incorporate
-those clarifications. They select future behavior; runtime implementation and
-native acceptance remain with the dependent tasks.
+those clarifications. They selected behavior contracts. CE-007–017 now implement their applicable
+headless/runtime portions; native acceptance remains outstanding with CE-022.
 
 ## Owner decision register
 
@@ -25,8 +25,8 @@ native acceptance remain with the dependent tasks.
 | Q4 | Approved lifecycle policy with owner clarifications incorporated below. Owner: project owner; confirmed 2026-12-30 in the decision reply. | Stable internal cost, aspect-preserving presentation and explicit input state, per §3/§4.3. Central internal extent defaults to 800×600; bounded recoverable-error handling replaces the earlier exit-on-every-returned-error draft. | CE-007/008 configuration, CE-014–017 lifecycle and dependent native acceptance. |
 
 No owner-answer blocker remains for CE-002. Direct task dependencies and later
-verification gates still apply. Q5 statistics, duration, tolerance and shortfall
-disposition belong to CE-018; Q6–Q10 remain outside this task.
+verification gates still apply. Q5–Q10 were resolved in the owner agreements
+below. Their resolution does not pass G1/G2/G3 or replace required evidence.
 
 ## Q1 selected target and observed environment
 
@@ -57,13 +57,14 @@ scale and monitor used; a hardware/backend access failure blocks those checks.
 
 ## Q2 selected route and alternatives
 
-With the recorded owner authorization, CE-003 creates original reference content separately
-from `assets/maps/room.obj`, `cube_texture.png`, MTLs and texture packs. Use a
-small scene with visible textured surfaces and occlusion, plus a nonuniform
-texture whose orientation is identifiable. CE-003 records authorship, permitted
+With the recorded owner authorization, CE-003 created original reference content
+separately from `assets/maps/room.obj`, `cube_texture.png`, MTLs and texture packs.
+The small scene has visible textured surfaces and occlusion, plus a nonuniform
+texture with identifiable orientation. CE-003 records authorship, permitted
 distribution, file hashes, triangle count, dimensions, pose and expected image;
-CE-006 wires root-relative `cargo run --locked` startup only after validation.
-Do not overwrite existing artwork or claim clean-checkout startup already works.
+CE-006 wires root-relative `cargo run --locked` startup after validation. Keep
+existing artwork untouched. The reference path is implemented; clean-machine
+setup and native startup acceptance remain evidence items.
 
 An owner-supplied external bundle was considered as an alternative: access permission,
 version/hash, retrieval instructions and non-overwriting installation
@@ -153,8 +154,9 @@ portability to untested sessions.
 The structured owner reply on 2026-12-30 is the agreement reference for each
 resolved decision above. Later changes must record the revised owner choice and
 update dependent criteria. Runtime/native results belong in their own evidence;
-CE-002 completion does not claim those future checks have passed. The proposal's
-broader Q5–Q10 recommendations remain conditional.
+CE-002 completion does not claim those future checks have passed. Q5–Q10 are recorded in this document as subsequent owner agreements; their
+contracts are linked below. Runtime implementation and acceptance are tracked
+separately.
 
 ## Q5 release protocol — orchestration owner agreement
 
@@ -180,7 +182,8 @@ base. No stacked floors or slopes are selected. Stable case-sensitive material
 keys, one exposed-floor feet XYZ/yaw spawn and atomic runtime replacement are
 agreed; invalid drafts cannot preview. G2 point/surface validity remains distinct
 from future G3 body clearance/support. CE-023 is complete as a decision contract;
-G1 acceptance still blocks G2 runtime. Q8–Q10 remain open.
+G1 acceptance still blocks G2 runtime. Q8–Q10 are resolved below; G2/G3 runtime
+work and their gate reviews remain outstanding.
 
 ## Q8 editor boundary — owner agreement
 
@@ -193,7 +196,7 @@ cancellation on interruption, invalid drafts excluded from save/preview,
 explicit validated/captured preview entry, return on Escape/focus loss/minimize,
 versioned local save/open, atomic same-directory replacement and Save/Discard/Cancel
 for unsaved changes. No UI, file encoding or editor runtime is implemented here.
-CE-024 is complete as a specification. Q9/Q10 and conditional G3 scope remain open.
+CE-024 is complete as a specification. Q9/Q10 and conditional G3 scope are resolved below; G3 implementation remains blocked on G2 acceptance.
 
 ## Q9/Q10 conditional walking — owner agreement
 

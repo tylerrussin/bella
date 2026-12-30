@@ -2,7 +2,7 @@
 
 Milestone: M3. Gate: G1. Traceability: FR-03; Q4.
 
-Status: Implemented on the worker branch, pending integration review. See [CE-015 evidence](../EVIDENCE/ce-015-capture.md).
+Status: Integrated and reviewed within task scope at `c76acb5`. See [CE-015 evidence](../EVIDENCE/ce-015-capture.md) and the [integration review](../EVIDENCE/orchestration-integrations.md). Native capture/fallback/edge traversal remain unobserved; G1 acceptance remains outstanding.
 
 Dependencies: [CE-002](CE-002-g1-behavior-decisions.md), [CE-014](CE-014-focus-and-input-reset.md)
 

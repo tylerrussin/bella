@@ -2,7 +2,7 @@
 
 Milestone: M3. Gate: G1. Traceability: FR-03.
 
-Status: Implemented on the worker branch, pending integration review. See [CE-017 evidence](../EVIDENCE/ce-017-display.md).
+Status: Integrated and independently reviewed within task scope at `c76acb5`. See [CE-017 evidence](../EVIDENCE/ce-017-display.md) and the [integration review](../EVIDENCE/orchestration-integrations.md). Actual GPU failures and native exits remain unobserved; G1 acceptance remains outstanding.
 
 Dependencies: [CE-006](CE-006-atomic-reference-startup.md), [CE-015](CE-015-pointer-capture-lifecycle.md), [CE-016](CE-016-surface-resize-and-suspension.md)
 

@@ -1,6 +1,6 @@
 # Core-engine implementation plan
 
-Status: proposed execution backlog, 2026-12-30. CE-001 through CE-005 are complete with linked evidence; Q1–Q4 owner choices are in the [decision record](DECISIONS.md). Later task status and startup evidence belong to their task records; no readiness gate is passed.
+Status: execution backlog, reconciled 2026-12-30. CE-001–018 implementation tasks are integrated and reviewed within their recorded scopes; CE-019–022 measurement/readiness remain outstanding. CE-023–025 are agreed contract/assessment tasks, and CE-031 records approved conditional walking behavior. No readiness gate is passed.
 
 Sources: [feature PRD](PRD.md), [architecture proposal](ARCHITECTURE.md) and [observed repository architecture](../../architecture.md). The PRD controls outcomes; the architecture contains recommendations and alternatives, not blanket approval. This plan translates them into small, individually reviewable changes.
 
@@ -12,7 +12,7 @@ Preserve the CPU renderer, native application and single Rust crate. Deliver G1 
 
 Prefer one task per focused review. Each task contains an objective, requirements, expected files/modules, acceptance criteria, testing requirements and completion conditions. Dependencies express prerequisites, not permission to mix changes into one large patch. Existing unrelated work and ignored art must be preserved.
 
-This checkout still has substantial modified/untracked content. Base HEAD is `c501b5e5467422af18c992bf141cf5d299c0b85f`; HEAD alone does not identify the inspected source state. The [CE-001 evidence](EVIDENCE/baseline.md) records the reviewed dirty baseline. Default startup now uses the reference bundle; proposed lifecycle handling remains outstanding; experimental level/scene/editor files remain outside the active module tree.
+The [CE-001 evidence](EVIDENCE/baseline.md) records the original dirty baseline. Since then, CE-001–018 have been integrated; default startup uses the tracked reference bundle and the implemented host lifecycle is described in [observed architecture](../../architecture.md). Experimental level/scene/editor files remain outside the active module tree. Current integration checks and limits are in [orchestration evidence](EVIDENCE/orchestration-integrations.md).
 
 The document reorganization left historical links and statements in the source documents pointing to removed locations. New plan/task links use the current structure. CE-001 reconciles those references and consolidates current contracts in the observed architecture guide; it does not restore absent pages.
 
@@ -33,7 +33,7 @@ Milestone completion requires its task evidence. Gate acceptance is a separate o
 
 ## Task index
 
-The detailed task files are authoritative for scope and verification. CE-001 through CE-005 are **complete**; see the [baseline evidence](EVIDENCE/baseline.md), [CE-002 review evidence](EVIDENCE/ce-002-review.md), [CE-003 asset evidence](EVIDENCE/ce-003-reference-assets.md), [CE-004 OBJ evidence](EVIDENCE/ce-004-obj-errors.md) and [CE-005 texture evidence](EVIDENCE/ce-005-texture-validation.md). Consult later task records for their current status. A task may start only when its direct dependencies, inherited gates and applicable decision blockers are satisfied. A decision task may record pending answers, but is not complete for an answer that remains required.
+The detailed task files are authoritative for scope and verification. CE-001 through CE-018 are **integrated and reviewed within task scope**; see the [baseline evidence](EVIDENCE/baseline.md), [CE-002 review evidence](EVIDENCE/ce-002-review.md), [CE-003 asset evidence](EVIDENCE/ce-003-reference-assets.md), [CE-004 OBJ evidence](EVIDENCE/ce-004-obj-errors.md) and [CE-005 texture evidence](EVIDENCE/ce-005-texture-validation.md). CE-019–022 remain outstanding; CE-026–030 and CE-032–039 remain gated runtime/readiness work. CE-031 is a completed conditional specification. A task may start only when its direct dependencies, inherited gates and applicable decision blockers are satisfied. A decision task may record pending answers, but is not complete for an answer that remains required.
 
 | Task | Change | Milestone | Direct dependencies |
 | --- | --- | --- | --- |

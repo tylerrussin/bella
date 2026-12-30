@@ -1,6 +1,9 @@
 # Bella foundation readiness PRD
 
-Status: draft for product review. Date: 2026-12-30.
+Status: requirements baseline; historical discovery snapshot dated 2026-12-30.
+The “Current project state” table below is the pre-integration snapshot, not a
+claim about current source. Delivery and remaining evidence are summarized in
+[documentation reconciliation](EVIDENCE/documentation-reconciliation.md).
 
 Purpose: establish the minimum reliable, understandable foundation needed before
 building the in-app level editor and subsequent gameplay features. This document
@@ -33,7 +36,7 @@ behavior, change one responsibility, and demonstrate that unrelated behavior
 still works. An editor developer should know which runtime capabilities and
 world conventions can be relied on before implementing authoring tools.
 
-## Current project state
+## Current project state (historical discovery snapshot)
 
 | Area | Observed state | Readiness consequence |
 | --- | --- | --- |
@@ -48,9 +51,11 @@ world conventions can be relied on before implementing authoring tools.
 | Verification | Audit recorded 13 passing tests and a passing verification script with existing warnings | Retain the baseline and add focused coverage for foundation behavior |
 | Performance | No representative release frame-time baseline or allocation profile | Measure before selecting optimizations or claiming the 60 FPS target |
 
-The [baseline evidence](EVIDENCE/baseline.md) describes a working tree with substantial existing local changes.
-Readiness must be established against a named, reproducible project revision and
-asset set rather than an undocumented local checkout.
+The historical baseline evidence (CE-001) describes the earlier dirty source
+state. The integrated foundation now includes CE-001–018 implementation scope,
+but G1/G2/G3 readiness is not accepted. Current delivered behavior and remaining
+native/performance evidence are recorded in the [observed architecture](../../architecture.md)
+and [integration evidence](EVIDENCE/orchestration-integrations.md).
 
 ## Agreed direction and boundaries
 
@@ -368,8 +373,10 @@ implement walking or pass G2/G3 readiness.
 2026-12-30, including the current Ubuntu computer as target, new original tracked
 reference assets, inclusive near/far clipping and the clarified lifecycle policy.
 Internal extent defaults to 800×600 through one central setting, independent of
-window size; recoverable presentation errors use bounded handling. These are
-selected future contracts, not delivered runtime behavior. Q5 is resolved by the [approved release protocol](EVIDENCE/performance-protocol.md); Q6/Q7 are resolved by the [raised-terrain contract](WORLD-CONTRACT.md); Q8 is resolved by the [editor boundary](EDITOR-INTEGRATION.md); Q9/Q10 and conditional G3 scope are resolved by the [walking contract](WALKING-CONTRACT.md); all readiness gates remain open.
+window size; recoverable presentation errors use bounded handling. The source implements applicable headless/runtime portions of the G1 startup,
+rendering, navigation and display contracts in CE-001–018. Native acceptance and
+measured performance remain outstanding;
+Q6–Q10 are approved specifications whose runtime features are not delivered. Q5 is resolved by the [approved release protocol](EVIDENCE/performance-protocol.md); Q6/Q7 are resolved by the [raised-terrain contract](WORLD-CONTRACT.md); Q8 is resolved by the [editor boundary](EDITOR-INTEGRATION.md); Q9/Q10 and conditional G3 scope are resolved by the [walking contract](WALKING-CONTRACT.md); all readiness gates remain open.
 
 | ID | Decision needed | Required before |
 | --- | --- | --- |
@@ -384,9 +391,9 @@ selected future contracts, not delivered runtime behavior. Q5 is resolved by the
 | Q9 — resolved | Owner approved conditional walking scope and bounded movement/contact/timing/gravity contract. See WALKING-CONTRACT.md. | G3 implementation after G2 acceptance |
 | Q10 — resolved | Owner approved revalidated-spawn recovery at feet Y≤−12 and invalid-destination return. See WALKING-CONTRACT.md. | G3 implementation after G2 acceptance |
 
-Unresolved decisions block only the requirements that depend on them. Record
-answers and revise acceptance criteria before implementation; defaults in source
-code or this draft are not substitutes for agreement.
+All listed Q1–Q10 decisions are resolved; their dependent acceptance evidence
+remains required. Decision agreement is not gate acceptance or proof of runtime
+behavior. Revise criteria if an owner-approved decision changes.
 
 ## Completion evidence
 

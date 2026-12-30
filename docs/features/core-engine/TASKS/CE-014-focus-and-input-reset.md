@@ -2,7 +2,7 @@
 
 Milestone: M3. Gate: G1. Traceability: FR-03.
 
-Status: Implemented on the worker branch, pending integration review. See [CE-014 evidence](../EVIDENCE/ce-014-focus.md).
+Status: Integrated and reviewed within task scope at `c76acb5`. See [CE-014 evidence](../EVIDENCE/ce-014-focus.md) and the [integration review](../EVIDENCE/orchestration-integrations.md). Native smoke and G1 acceptance remain outstanding.
 
 Dependencies: [CE-002](CE-002-g1-behavior-decisions.md), [CE-013](CE-013-deterministic-demo-update.md)
 

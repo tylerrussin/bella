@@ -2,7 +2,7 @@
 
 Milestone: M3. Gate: G1. Traceability: FR-04.
 
-Status: Implemented on the worker branch, pending integration review. See [CE-013 evidence](../EVIDENCE/ce-013-navigation.md).
+Status: Integrated and reviewed within task scope at `c76acb5`. See [CE-013 evidence](../EVIDENCE/ce-013-navigation.md) and the [integration review](../EVIDENCE/orchestration-integrations.md). Native smoke and G1 acceptance remain outstanding.
 
 Dependencies: [CE-001](CE-001-baseline-and-document-map.md)
 

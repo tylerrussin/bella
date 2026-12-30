@@ -2,7 +2,7 @@
 
 Milestone: M2. Gate: G1. Traceability: FR-02, FR-04.
 
-Status: Implemented and headless verified. [Projection evidence](../EVIDENCE/ce-008-projection.md) awaits integration review.
+Status: Integrated and reviewed within task scope at `c76acb5`. The linked evidence and [integration review](../EVIDENCE/orchestration-integrations.md) record checks and limits; G1 remains open.
 
 Dependencies: [CE-007](CE-007-render-buffer-contracts.md)
 

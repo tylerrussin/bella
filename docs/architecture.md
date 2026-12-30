@@ -30,9 +30,11 @@ flowchart TD
     CPU --> Pixels
 ```
 
-`main` owns the window, event loop, pixels instance, and `App`. `App` owns width,
-height, mesh, camera, input, projection, depth, timing, movement parameters, world matrix,
-and decoded texture. pixels owns the CPU frame exposed through `frame_mut()` and
+`main` owns the window, event loop, pixels instance, physical `SurfaceState`,
+`FrameClock`, and `App`. `App` owns the internal `Extent`, mesh, camera, input,
+projection, depth, movement parameters, world matrix, and decoded texture. The
+host gates updates/redraws while suspended and schedules bounded recovery after
+returned presentation errors. pixels owns the CPU frame exposed through `frame_mut()` and
 the presentation machinery. Rendering borrows frame/depth mutably and geometry/
 texture read-only. There are no application-created render workers or shared
 mutable world structures.
@@ -65,13 +67,16 @@ the cursor. Paths resolve against the working directory; run from the root.
 Local alternatives require explicit code-level paths, pose and world selection;
 there is no fallback or CLI configuration system.
 
-After App construction, startup creates an 800×600 logical-size native window
-and pixels buffer, requests locked/confined mouse capture when initially focused and nonzero,
-and hides the cursor/activates navigation only after host-confirmed success.
-Native window/pixels failures still use the existing panic behavior; CE-017 owns
-those diagnostics.
+After App construction, startup creates an 800×600 logical-size native window,
+checks the actual physical client size, and creates the pixels surface only when
+drawable. Capture is attempted while focused and nonzero: Locked, then Confined
+on error. Linux Wayland capture additionally requires the advertised relative
+pointer protocol. The pointer is hidden and navigation activates only after a
+successful grab. See the [capture and display evidence](features/core-engine/EVIDENCE/orchestration-integrations.md)
+for headless review results and remaining native limitations.
 
-The event loop uses `ControlFlow::Poll`. Raw device motion and window keyboard
+The event loop uses `ControlFlow::Poll` while drawable, `Wait` during
+suspension, and `WaitUntil` for bounded presentation recovery. Raw device motion and window keyboard
 events update input; Escape press or close requests exit. On update, consumed
 mouse motion changes orientation, then elapsed time controls movement. Redraw
 clears and fills the CPU frame, followed by `pixels.render()`.
@@ -135,7 +140,7 @@ Sources: [vectors](../src/math/vec3.rs), [matrices](../src/math/mat4.rs),
 | Camera | Position plus yaw/pitch, no roll; point-at basis then rigid inverse |
 | Angles | Rotation and camera radians; projection FOV degrees |
 | Screen | X increases right, Y increases down after the explicit flip |
-| Precision | f32 throughout geometry, camera, depth, UVs, and matrices |
+| Precision | f32 storage and ordinary pipeline math; view-plane clipping computes weighted intersection attributes in f64 before storing f32 |
 
 For row-vector position p and matrix M:
 
@@ -177,8 +182,12 @@ and 0<near<far, finite matrix scales and reciprocal near, and endpoint depths
 within 1e-5. App derives height/width from its internal Extent; invalid projection
 returns StartupError::InvalidProjection. Near clipping reads the same validated
 plane as the matrix. Every near output is clipped against the configured inclusive far plane before
-projection. No fragment-depth cutoff or clamp substitutes for geometric clipping. Division of `Vec3` preserves its previous w; saved w/UV attributes carry
-the perspective information through the remaining pipeline.
+projection. View-plane intersections assign z to the plane exactly and compute
+weighted x/y/UV fields with f64 intermediates before rounding to f32 storage. This
+prevents the reviewed long-edge cancellation/dropout cases; extreme-coordinate
+exact-diagonal samples may still be excluded. No fragment-depth cutoff or clamp
+substitutes for geometric clipping. Division of `Vec3` preserves its previous w;
+saved w/UV attributes carry the perspective information through the remaining pipeline.
 
 ## Attributes, depth, and buffers
 
@@ -278,16 +287,17 @@ reference to already locked wayland-client 0.29.5 enables the safe registry quer
 Inherited Wayland sockets are conservatively inactive because a separate display
 cannot be verified; connection/registry query is synchronous and may add latency.
 Advertised support does not prove observed edge-free motion. Release failure shows
-the pointer and exits unsuccessfully; explicit exit best-effort releases. Native
-capture/fallback/edge traversal remain CE-022 checks.
+the pointer and exits unsuccessfully; explicit exit best-effort releases. No native
+capture, fallback, edge-traversal or display effects have been observed; these remain
+CE-022 checks.
 `SurfaceState` uses actual physical creation, resize and DPI recommendations
 without resizing internal buffers. Zero size, explicit suspension and reported
 minimization clear/release input, skip updates/redraw/presentation and wait. Restore
 reconfigures only nonzero size, resets time and requires fresh capture. Presentation
 uses `pixels::render_with`, nearest sampling and a centered fitted viewport with
 black bars, including fractional downscaling. Fit rounds to physical pixels,
-placing an odd residual in the bottom/right bar. Wayland cannot report minimize
-through locked winit; actual minimize events and GPU output remain native checks.
+placing an odd residual in the bottom/right bar. Locked winit cannot report minimize on Wayland; actual minimize events, DPI
+scaling and GPU output remain native checks.
 
 The limited OBJ loader separates `load_obj(path)` filesystem opening from
 `loader::obj::parse_obj(reader, path)` parsing. Both return `Result<Mesh, ObjError>`;
@@ -420,10 +430,13 @@ normalization/cross products, homogeneous translation, camera inverse/basis and
 pitch, mouse consumption, clipping classifications and UV/reciprocal-w
 interpolation, OBJ indices with `tests/fixtures/triangle.obj`, frame clearing,
 depth draw order, degenerate rasterization, and a visible/empty full-pipeline
-frame. It does not start a window or load local demo assets. It now proves guarded full-pipeline last-row/column coverage. It does not yet
-prove far rejection, native lifecycle reliability, or
-nonuniform-texture perspective recovery through the entire pipeline. Add
-focused deterministic regressions when those behaviors change.
+frame. It does not start a window or load local demo assets. The current harness has
+86 tests and includes guarded last-row/column coverage, inclusive near/far
+clipping, nonuniform perspective-texture and depth-order regressions, and
+headless navigation/focus/capture/presentation/recovery state checks. These do
+not establish native lifecycle effects or visual/performance acceptance. The
+[integration evidence](features/core-engine/EVIDENCE/orchestration-integrations.md)
+records the reviewed revision and checks.
 
 ## Native smoke procedure and limitations
 
@@ -439,10 +452,15 @@ OS/session/backend, display scale, and actual observations:
 4. Resize, change display scale, minimize, and restore; record surface behavior.
 5. Exit through Escape; relaunch and exit through the native close control.
 
-Record failures as failures; current code has no explicit lifecycle policies.
-This procedure is not evidence those future requirements pass. Negative-asset
-launches should use an isolated copy or working directory so local art stays
-untouched. Asset errors now exit with status 1 before native setup; display
-initialization/presentation panics remain a known CE-017 limitation. CE-001 did not run a
-native smoke check or release performance capture. Native acceptance and the
-800×600 60 FPS target require separate agreed-platform evidence.
+Record failures as failures. Current source implements the documented input,
+capture, suspension, fitting and bounded presentation-recovery policies, but
+headless checks do not prove native effects. Negative-asset launches should use
+an isolated copy or working directory so local art stays untouched. Startup
+asset errors exit with status 1 before native setup. CE-017 translates only
+known locked-library panic messages at selected native call boundaries; the
+default panic hook can still print details and unrelated panics propagate. Bounded host startup/presentation smoke runs are recorded in
+[CE-006 evidence](features/core-engine/EVIDENCE/ce-006-startup.md) and the
+[integrated native smoke](features/core-engine/EVIDENCE/integrated-native-smoke.md).
+They establish process survival, with an observed registry cleanup warning,
+not visual, lifecycle or performance acceptance. Full native acceptance and
+the 800×600 60 FPS target still require separate evidence.

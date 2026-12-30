@@ -2,7 +2,7 @@
 
 Milestone: M2. Gate: G1. Traceability: FR-02; Q3.
 
-Status: Implemented and headless verified. See [initial view clipping evidence](../EVIDENCE/ce-011-view-clipping.md) and the [numerical follow-up](../EVIDENCE/ce-011-numeric-followup.md) awaiting re-review.
+Status: Integrated and independently re-reviewed within task scope at `c76acb5`, including the numeric follow-up. See [clipping evidence](../EVIDENCE/ce-011-view-clipping.md), [numeric follow-up](../EVIDENCE/ce-011-numeric-followup.md), and [integration review](../EVIDENCE/orchestration-integrations.md). Extreme-coordinate exact-diagonal precision limits remain; G1 remains open.
 
 Dependencies: [CE-002](CE-002-g1-behavior-decisions.md), [CE-008](CE-008-shared-projection-config.md)
 
