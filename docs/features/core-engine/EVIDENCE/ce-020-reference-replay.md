@@ -2,8 +2,8 @@
 
 CE-020 implements the camera route in the
 [owner-approved release protocol](performance-protocol.md) for FR-06 under Q1–Q5.
-The implementation and headless checks are recorded here. Independent review
-and a native release replay remain pending.
+The implementation and headless checks are recorded here. The review follow-up is ready for
+independent re-review. A native release replay remains pending.
 
 ## Run from the repository root
 
@@ -56,10 +56,12 @@ redraw timestamp that creates measurement row zero. The last interval closes
 at the first start at or after the capture duration, with its full overshoot.
 There is no extra recorded route step at that closing redraw.
 
-The reference OBJ and PNG are read once into bounded byte snapshots. The
-release path checks their byte lengths and SHA-256 hashes against the agreed
-bundle, then parses and decodes those verified snapshots. Later changes to
-the on-disk paths cannot change the loaded workload. The replay uses the
+The reference OBJ and PNG must resolve to regular files. The loader checks
+the file type before opening the paths and again before reading their
+bounded byte snapshots. It checks the byte lengths and SHA-256 hashes against
+the agreed bundle, then parses and decodes those verified snapshots. Keep
+the asset paths stable during startup as part of the frozen-checkout protocol.
+Once loaded, the workload is independent of the on-disk paths. The replay uses the
 ordinary reference scene configuration and renderer. Metadata records
 `route=reference-v1`, route artifact, keys, period, eye Y and interpolation,
 projection and world placement, verified asset identities, decoded
@@ -77,41 +79,48 @@ output and release succeed. Output or release failure at completion exits
 with status 1.
 
 Replay startup failures prevent the window from starting. Runtime interruption
-uses the CE-019 abort and display policy. An interrupted attempt writes its
-reason and discards incomplete rows, with the demo still available for normal
-Escape or window close unless the underlying host error already requires exit.
-The cursor and display may change in ways the locked native APIs do not
-report. The [CE-019 timing evidence](ce-019-frame-timing.md) describes those
-observation limits.
+uses the CE-019 abort and display policy. An interrupted attempt logs its
+reason and discards its rows. When the window can stay open, replay ends,
+the host releases capture and shows the pointer, and movement timing resets.
+Live navigation can resume from the current pose after focus and a fresh
+capture click. Movement keys held through the interruption require a real
+release and a fresh press. Escape and close retain exit priority, and a
+fatal host failure retains its existing exit policy. The
+[CE-019 timing evidence](ce-019-frame-timing.md) describes compositor and
+capture changes the locked native APIs cannot report.
 
 ## Verified source and checks
 
 - Worker base was `7b8f46a60246c93582830ff251c32ab31a8ed907`.
-  The verified source commit is `3e5d9daf0f64eee0a9fee20db6f25415490405e7`.
+  Initial implementation source was `3e5d9daf0f64eee0a9fee20db6f25415490405e7`.
+  The verified review follow-up is `134f84b123aea5dfbad55b2062275f8a05d7c7d6`.
 - `bash scripts/verify.sh` with `CARGO_TARGET_DIR` unset passed the scoped
-  formatting check, 103 headless tests, Clippy, all-target check and locked
+  formatting check, 106 headless tests, Clippy, all-target check and locked
   debug build. The replay tests cover all key poses, intermediate poses,
   wrap, invalid options, equal-length asset substitutions, use of verified
   bytes after paths are removed, live and replay input, phase reset,
-  per-row update attribution and the closing interval.
+  per-row update attribution, the closing interval, special-file rejection,
+  host abort and recapture effects, stale input and exit priority.
 - `cargo build --release --locked` passed with the existing unused/dead
   code warnings. Clippy retained the existing approximate projection
   constant, unnecessary binding, module naming and indexed loop warnings.
 - The built executable SHA-256 was
-  `b47f5d394d14d08bd0e084330ad12137c3e196db37219b0cad6981266a0fccd1`.
+  `9f2ff56ee90037a0d3e639850ebb2bc30b2dd1393ef491560289d1ecfca594ef`.
   The embedded compile-input SHA-256 was
-  `81178c359e65d41d4a66b5189053fc9bf8a3cfbef649ef7ea24b9da2f1488ba8`,
+  `c5227deee1dd94c4379c05465fad0e5489323aeb4171043878539a1b7dbc7b82`,
   which matched a separate sorted source-manifest recomputation.
   The Cargo.lock SHA-256 was
   `776d6e223846dc4b8b2a8a177c713b13cf356f2d24c378ad018054642bb7a485`.
 - The shell checksum check independently verified
   `scene.obj` (`50d1844f91e05a005e6a4c6b46e318b04afa6b9a9dc86a028c42757671e022c1`)
   and `orientation.png` (`d71ee36f4576299c4d263923af9dd164f29b12155be2d4928e3bf5a881619c37`).
-- Four release launches exercised startup failures with no display variables
+- Six release launches exercised startup failures with display access disabled
   and a disposable asset directory. Missing output selection, an unknown
   route and an invalid smoke selector all exited with status 1 before
-  creating an output directory. An equal-length mutation of the PNG
-  exited with status 1 and wrote an aborted attempt with a SHA-256 mismatch,
-  route metadata and no frame rows.
+  creating an output directory. A directory and a FIFO with no writer at
+  the OBJ path exited with status 1 and a regular-file diagnostic. An
+  equal-length PNG mutation exited with status 1 and a SHA-256 mismatch.
+  Each asset failure wrote a terminal aborted log and route metadata with
+  no frame rows.
 - No native window was opened by this worker. Replay movement, output and
   cursor cleanup in the native session require the pending release replay.

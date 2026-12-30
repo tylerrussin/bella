@@ -2,7 +2,7 @@
 
 Milestone: M4. Gate: G1. Traceability: FR-06.
 
-Status: Implemented and headless-verified. Independent review and native release replay remain pending.
+Status: Implemented and headless-verified, including the review follow-up. Independent re-review and native release replay remain pending.
 
 Dependencies: [CE-009](CE-009-explicit-placement-and-math.md), [CE-018](CE-018-performance-protocol.md), [CE-019](CE-019-frame-timing-capture.md)
 
