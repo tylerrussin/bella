@@ -2,7 +2,7 @@
 
 Milestone: M4. Gate: G1. Traceability: FR-06.
 
-Status: Implemented and headless-verified, including the review follow-up. Independent re-review and native release replay remain pending.
+Status: Complete within CE-020 scope — reviewed source, 106-test integrated verification and actual native release replay passed; see [native replay evidence](../EVIDENCE/ce-020-native-smoke.md). No performance/gate acceptance.
 
 Dependencies: [CE-009](CE-009-explicit-placement-and-math.md), [CE-018](CE-018-performance-protocol.md), [CE-019](CE-019-frame-timing-capture.md)
 

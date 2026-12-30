@@ -143,8 +143,8 @@ from the Rust verification script.
 
 The integrator is the sole writer. Current integrated behavior is verified through
 CE-019 and the reviewed CE-020 source (`82e9383`): **106 tests pass**. CE-020's
-required native replay is pending. There are **39 tasks: 23 complete within scope,
-1 active verification/integration task, and 15 blocked**. No owner readiness gate
+required native replay passed. There are **39 tasks: 24 complete within scope,
+1 active evidence-collection task, and 14 blocked**. No owner readiness gate
 has passed. Decision agreements Q1–Q10 are recorded; conditional G3 implementation
 still waits for accepted G2 evidence.
 
@@ -180,8 +180,8 @@ need their native evidence. Backend and numerical limits remain explicit.
 | [CE-017](TASKS/CE-017-display-errors-and-exit.md) | complete | navigation / `.worktrees/CE-017` / `agent/CE-017` / `gpt-6.3-astra` / `low` | `b8e4cfec4edaced7bf0355b546705adb7f76dd88` | CE-006/015/016 reviewed and integrated; Q4 recovery policy | `0414b1d`; [evidence](EVIDENCE/ce-017-display.md); integrated80 tests pass; independent review fixes accepted; native exits unobserved | CE-019 ready |
 | [CE-018](TASKS/CE-018-performance-protocol.md) | complete | specification / `.worktrees/CE-018` / `agent/CE-018` / `gpt-6.3-astra` / `low` | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` | Q5 owner agreement | `7340a6d`; [approved protocol](EVIDENCE/performance-protocol.md); integrated 32 tests pass; owner Q5 approved; no measurement | Wait for CE-017 before CE-019 |
 | [CE-019](TASKS/CE-019-frame-timing-capture.md) | complete | timing / `.worktrees/CE-019` / `agent/CE-019` / `gpt-6.2-sol` / `medium` | `f8a199d9c66332532f2a5c0d4b47870c6aa6cd9e` | CE-013/017/018 reviewed, verified and integrated; Q5 approved | `8dffea9`; [native smoke](EVIDENCE/ce-019-native-smoke.md); integrated98 tests/release/120-row capture; owner scene/Escape confirmed | CE-020 ready; no performance gate acceptance |
-| [CE-020](TASKS/CE-020-repeatable-camera-route.md) | awaiting integration | timing / `.worktrees/CE-020` / `agent/CE-020` / `gpt-6.2-sol` / `medium` | `7b8f46a60246c93582830ff251c32ab31a8ed907` | CE-009/018/019 reviewed, verified and integrated; required CE019 native smoke passed | `82e9383`; integrated106 tests pass; review fixes accepted; native replay pending | Native smoke, then CE-021 timing evidence |
-| [CE-021](TASKS/CE-021-release-baseline-evidence.md) | blocked | Unassigned / — / — / — / — | — | CE-020; host perf denied, allocation profiler absent, three full runs pending | [Capability preflight](EVIDENCE/profiling-capability-preflight.md); no measurements | Finish replay; collect available evidence without replacing missing profiles |
+| [CE-020](TASKS/CE-020-repeatable-camera-route.md) | complete | timing / `.worktrees/CE-020` / `agent/CE-020` / `gpt-6.2-sol` / `medium` | `7b8f46a60246c93582830ff251c32ab31a8ed907` | CE-009/018/019 reviewed, verified and integrated; required CE019 native smoke passed | `82e9383`; [native replay](EVIDENCE/ce-020-native-smoke.md); integrated106 tests/release/120-row replay and automatic exit0 pass | CE-021 evidence collection; no gate acceptance |
+| [CE-021](TASKS/CE-021-release-baseline-evidence.md) | in progress | integrator native collection; independent Sol analysis follows | Frozen measured revision recorded in each capture | Direct prerequisites complete; CPU/allocation profiling blocked; full runs collecting | No full-run result yet; profiling preflight recorded | Collect three fresh 10+60s route captures, then independent numeric audit |
 | [CE-022](TASKS/CE-022-g1-readiness-review.md) | blocked | Unassigned / — / — / — / — | — | CE-021; remaining native scenarios and owner G1 review | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-023](TASKS/CE-023-world-contract-decisions.md) | complete | specification / `.worktrees/CE-023` / `agent/CE-023` / `gpt-6.3-astra` / `low` | `bcc4d34247da78a1ed928ce62966d965ff17ad08` | Q6 raised floors option A and Q7 rules owner approved in latest structured reply | `485d9a1`; [evidence](EVIDENCE/ce-023-world-contract.md); integrated41 tests pass; owner Q6/Q7 approved | CE-024 ready |
 | [CE-024](TASKS/CE-024-editor-integration-specification.md) | complete | specification / `.worktrees/CE-024` / `agent/CE-024` / `gpt-6.3-astra` / `low` | `2a1a5bbf5c537587725e5c9aa8ebc2f7e9e9bd9d` | CE-023 approved and verified; Q8 decision needed | `9d3372a`; [evidence](EVIDENCE/ce-024-editor-contract.md); integrated52 tests pass; owner Q8 approved | CE-025 and CE-031 ready |
@@ -263,3 +263,5 @@ new documentation, exploration and routine work. Both configurations are
 available; no repository override was found. The orchestrator configuration is
 unchanged. Completed Astra workers were retained idle rather than terminated.
 No new Astra worker was created after the policy update.
+
+Owner constraint: no footage/video review. Only numeric CSV/log artifacts are collected. CE020 native replay passed; three authorized full runs are next, with competing builds/demos paused.
