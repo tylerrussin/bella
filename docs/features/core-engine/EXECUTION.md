@@ -199,3 +199,10 @@ Integration checkout: `/home/tyler/Documents/bella/bella/.worktrees/integration`
 CE-007 and CE-013 share only minimal App constructor field removal/addition and
 task-prefixed test additions; integrator preserves both. Shared behavior docs
 are integrator-owned; workers report exact required updates in task evidence.
+
+CE-015 interface exception: navigation worker is sole writer of Cargo.toml/lock
+for a Linux-only direct reference to already locked wayland-client 0.29.5 with
+`dlopen`; no upgrade. Actual Wayland backend may acknowledge capture without
+relative-pointer protocol support. Check capability before capture/activation;
+probe failure stays inactive. Real continuous motion remains CE-022 native work.
+Q8 tools, preview transitions and persistence proposals sent to owner; pending.
