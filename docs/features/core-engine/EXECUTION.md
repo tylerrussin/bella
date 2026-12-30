@@ -141,25 +141,32 @@ from the Rust verification script.
 
 ## Dispatch record for the orchestrator
 
-The integrator is the sole writer of this dashboard. Updated 2026-12-30.
-Implementation, verification and owner gate acceptance are distinct. CE-006 is
-complete within its recorded scope; native visual/lifecycle limitations remain.
-No readiness gate is owner accepted. Worker configuration approved in this session:
-`gpt-6.3-astra`, reasoning `low` (preferred light setting unavailable).
+The integrator is the sole writer. Current integrated behavior is verified through
+CE-019 and the reviewed CE-020 source (`82e9383`): **106 tests pass**. CE-020's
+required native replay is pending. There are **39 tasks: 23 complete within scope,
+1 active verification/integration task, and 15 blocked**. No owner readiness gate
+has passed. Decision agreements Q1–Q10 are recorded; conditional G3 implementation
+still waits for accepted G2 evidence.
 
-Baseline preparation: required 32-test verification passed; see
-[EVIDENCE/orchestration-baseline.md](EVIDENCE/orchestration-baseline.md).
-Personal artwork/map edits remain outside the curated baseline. Integration will
-use a separate clean local checkout; the original checkout is preserved.
+Integration checkout: `/home/tyler/Documents/bella/bella/.worktrees/integration`,
+branch `integration/core-engine`. Worktree paths below are relative to it.
+The original checkout retains unrelated personal art/map changes. Curated baseline
+is `ce8b024`; see [baseline review](EVIDENCE/orchestration-baseline.md).
 
-| Task / record | State | Agent / worktree / branch / model / reasoning | Base SHA | Outstanding dependencies or decisions | Result / evidence / automated and native status | Next action |
+“Complete” distinguishes task-scope implementation, review and required checks
+from gate acceptance. CE-006 retains its historical native limitations. The owner
+subsequently confirmed initial scene appearance and Escape on the CE-019 smoke;
+focus/recapture/edge motion, resize/downscale/DPI/minimize and normal close still
+need their native evidence. Backend and numerical limits remain explicit.
+
+| Task / record | State | Agent / worktree / branch / model / reasoning | Base SHA | Outstanding dependencies or decisions | Result / automated and native evidence | Next action |
 | --- | --- | --- | --- | --- | --- | --- |
-| [CE-001](TASKS/CE-001-baseline-and-document-map.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/baseline.md); baseline 32 tests pass; native scope as recorded | Retain evidence; G1 review pending |
-| [CE-002](TASKS/CE-002-g1-behavior-decisions.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-002-review.md); baseline 32 tests pass; native scope as recorded | Retain evidence; G1 review pending |
-| [CE-003](TASKS/CE-003-reference-assets.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-003-reference-assets.md); baseline 32 tests pass; native scope as recorded | Retain evidence; G1 review pending |
-| [CE-004](TASKS/CE-004-validated-obj-parser.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-004-obj-errors.md); baseline 32 tests pass; native scope as recorded | Retain evidence; G1 review pending |
-| [CE-005](TASKS/CE-005-validated-textures.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-005-texture-validation.md); baseline 32 tests pass; native scope as recorded | Retain evidence; G1 review pending |
-| [CE-006](TASKS/CE-006-atomic-reference-startup.md) | complete | Unassigned / — / — / — / — | Historical dirty baseline | — | [Historical evidence](EVIDENCE/ce-006-startup.md); baseline 32 tests pass; native visual/lifecycle unverified | Retain evidence; G1 review pending |
+| [CE-001](TASKS/CE-001-baseline-and-document-map.md) | complete | Pre-existing implementation / curated primary snapshot / model not recorded | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` (curated snapshot) | — | [Historical evidence](EVIDENCE/baseline.md); baseline 32 tests pass; native scope as recorded; curated result `ce8b024` | Retain evidence; G1 review pending |
+| [CE-002](TASKS/CE-002-g1-behavior-decisions.md) | complete | Pre-existing implementation / curated primary snapshot / model not recorded | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` (curated snapshot) | — | [Historical evidence](EVIDENCE/ce-002-review.md); baseline 32 tests pass; native scope as recorded; curated result `ce8b024` | Retain evidence; G1 review pending |
+| [CE-003](TASKS/CE-003-reference-assets.md) | complete | Pre-existing implementation / curated primary snapshot / model not recorded | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` (curated snapshot) | — | [Historical evidence](EVIDENCE/ce-003-reference-assets.md); baseline 32 tests pass; native scope as recorded; curated result `ce8b024` | Retain evidence; G1 review pending |
+| [CE-004](TASKS/CE-004-validated-obj-parser.md) | complete | Pre-existing implementation / curated primary snapshot / model not recorded | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` (curated snapshot) | — | [Historical evidence](EVIDENCE/ce-004-obj-errors.md); baseline 32 tests pass; native scope as recorded; curated result `ce8b024` | Retain evidence; G1 review pending |
+| [CE-005](TASKS/CE-005-validated-textures.md) | complete | Pre-existing implementation / curated primary snapshot / model not recorded | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` (curated snapshot) | — | [Historical evidence](EVIDENCE/ce-005-texture-validation.md); baseline 32 tests pass; native scope as recorded; curated result `ce8b024` | Retain evidence; G1 review pending |
+| [CE-006](TASKS/CE-006-atomic-reference-startup.md) | complete | Pre-existing implementation / curated primary snapshot / model not recorded | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` (curated snapshot) | — | [Historical evidence](EVIDENCE/ce-006-startup.md); baseline 32 tests pass; native visual/lifecycle unverified; curated result `ce8b024` | Retain evidence; G1 review pending |
 | [CE-007](TASKS/CE-007-render-buffer-contracts.md) | complete | render / `.worktrees/CE-007` / `agent/CE-007` / `gpt-6.3-astra` / `low` | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` | — | `d842495`; [evidence](EVIDENCE/ce-007-render-buffers.md); integrated 37 tests pass; native not required for storage | CE-008 ready |
 | [CE-008](TASKS/CE-008-shared-projection-config.md) | complete | render / `.worktrees/CE-008` / `agent/CE-008` / `gpt-6.3-astra` / `low` | `bcc4d34247da78a1ed928ce62966d965ff17ad08` | CE-007 verified and integrated | `77032d3`; [evidence](EVIDENCE/ce-008-projection.md); integrated 44 tests pass; native untested | CE-009 ready; CE-010/011 serialize afterward |
 | [CE-009](TASKS/CE-009-explicit-placement-and-math.md) | complete | render / `.worktrees/CE-009` / `agent/CE-009` / `gpt-6.3-astra` / `low` | `2a1a5bbf5c537587725e5c9aa8ebc2f7e9e9bd9d` | CE-007/008 reviewed, verified and integrated | `c3ec1c7`; [evidence](EVIDENCE/ce-009-placement.md); integrated52 tests pass; native visual unavailable | CE-010 next |
@@ -168,105 +175,91 @@ use a separate clean local checkout; the original checkout is preserved.
 | [CE-012](TASKS/CE-012-perspective-depth-regressions.md) | complete | render / `.worktrees/CE-012` / `agent/CE-012` / `gpt-6.3-astra` / `low` | Original b8e4cfe; integrator rebased on `0414b1d5aa60607d5dd6a420ef4394ac93a7acc7` | CE-009/010/011 accepted; numeric follow-up included | `5708128`, `c76acb5`; [evidence](EVIDENCE/ce-012-perspective-depth.md); integrated86 tests pass; mutation and independent test review pass | G1 rendering evidence ready; native appearance remains open |
 | [CE-013](TASKS/CE-013-deterministic-demo-update.md) | complete | navigation / `.worktrees/CE-013` / `agent/CE-013` / `gpt-6.3-astra` / `low` | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` | — | `24d60f6`, `08f318b`; [evidence](EVIDENCE/ce-013-navigation.md); integrated 41 tests pass; native deferred | CE-014 ready |
 | [CE-014](TASKS/CE-014-focus-and-input-reset.md) | complete | navigation / `.worktrees/CE-014` / `agent/CE-014` / `gpt-6.3-astra` / `low` | `bcc4d34247da78a1ed928ce62966d965ff17ad08` | CE-002 and CE-013 verified and integrated | `1fd335c`, `be35d03`; [evidence](EVIDENCE/ce-014-focus.md); integrated 49 tests pass; native focus deferred CE-022 | CE-015 ready |
-| [CE-015](TASKS/CE-015-pointer-capture-lifecycle.md) | complete | navigation / `.worktrees/CE-015` / `agent/CE-015` / `gpt-6.3-astra` / `low` | `2a1a5bbf5c537587725e5c9aa8ebc2f7e9e9bd9d` | CE-002/014 satisfied; Q4 acknowledged capture policy | `54c7177`, `3051648`; cleanup integrated90 tests; independent review clear; live support status40; parent smoke no registry warning | Retain native recapture/edge checks for CE-022 |
+| [CE-015](TASKS/CE-015-pointer-capture-lifecycle.md) | complete | navigation / `.worktrees/CE-015` / `agent/CE-015` / `gpt-6.3-astra` / `low` | `2a1a5bbf5c537587725e5c9aa8ebc2f7e9e9bd9d` | CE-002/014 satisfied; Q4 acknowledged capture policy | `54c7177`, `3051648`; cleanup integrated90 tests; independent review clear; host probe40/no warning and later98-test native smoke | Retain native recapture/edge checks for CE-022 |
 | [CE-016](TASKS/CE-016-surface-resize-and-suspension.md) | complete | navigation / `.worktrees/CE-016` / `agent/CE-016` / `gpt-6.3-astra` / `low` | `a49500ff14366eb9f5d9ca43adffbe1ffd86e4ff` | CE-007/013/015 reviewed, verified and integrated; Q4 fixed internal extent | `524173e`, `cbf8b03`; [evidence](EVIDENCE/ce-016-presentation.md); integrated68 tests pass; independent static review clear; native deferred | CE-017 ready |
 | [CE-017](TASKS/CE-017-display-errors-and-exit.md) | complete | navigation / `.worktrees/CE-017` / `agent/CE-017` / `gpt-6.3-astra` / `low` | `b8e4cfec4edaced7bf0355b546705adb7f76dd88` | CE-006/015/016 reviewed and integrated; Q4 recovery policy | `0414b1d`; [evidence](EVIDENCE/ce-017-display.md); integrated80 tests pass; independent review fixes accepted; native exits unobserved | CE-019 ready |
 | [CE-018](TASKS/CE-018-performance-protocol.md) | complete | specification / `.worktrees/CE-018` / `agent/CE-018` / `gpt-6.3-astra` / `low` | `ce8b024a51ca8ab3f8a67be0852772193d2abdc4` | Q5 owner agreement | `7340a6d`; [approved protocol](EVIDENCE/performance-protocol.md); integrated 32 tests pass; owner Q5 approved; no measurement | Wait for CE-017 before CE-019 |
-| [CE-019](TASKS/CE-019-frame-timing-capture.md) | complete | timing / `.worktrees/CE-019` / `agent/CE-019` / `gpt-6.2-sol` / `medium` | `f8a199d9c66332532f2a5c0d4b47870c6aa6cd9e` | CE-013/017/018 reviewed, verified and integrated; Q5 approved | `8dffea9`; [native smoke](EVIDENCE/ce-019-native-smoke.md); integrated98 tests, release build and120-row capture pass; owner scene/Escape confirmed | CE-020 ready; no performance gate acceptance |
-| [CE-020](TASKS/CE-020-repeatable-camera-route.md) | awaiting integration | timing / `.worktrees/CE-020` / `agent/CE-020` / `gpt-6.2-sol` / `medium` | `7b8f46a60246c93582830ff251c32ab31a8ed907` | CE-009/018/019 reviewed, verified and integrated; required CE019 native smoke passed | `3e5d9da`; worker103 tests and release build pass; four negative option/asset launches pass; independent review/native replay pending | Review route/phase/asset/input behavior, integrate, then native replay |
-| [CE-021](TASKS/CE-021-release-baseline-evidence.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-020 outstanding; host perf denied and allocation tooling absent; full native/operator metadata still required | [Capability preflight](EVIDENCE/profiling-capability-preflight.md); no measurements | Finish replay; collect available evidence without replacing missing profiles |
-| [CE-022](TASKS/CE-022-g1-readiness-review.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-006, CE-007, CE-008, CE-009, CE-010, CE-011, CE-012, CE-013, CE-014, CE-015, CE-016, CE-017, CE-021 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-019](TASKS/CE-019-frame-timing-capture.md) | complete | timing / `.worktrees/CE-019` / `agent/CE-019` / `gpt-6.2-sol` / `medium` | `f8a199d9c66332532f2a5c0d4b47870c6aa6cd9e` | CE-013/017/018 reviewed, verified and integrated; Q5 approved | `8dffea9`; [native smoke](EVIDENCE/ce-019-native-smoke.md); integrated98 tests/release/120-row capture; owner scene/Escape confirmed | CE-020 ready; no performance gate acceptance |
+| [CE-020](TASKS/CE-020-repeatable-camera-route.md) | awaiting integration | timing / `.worktrees/CE-020` / `agent/CE-020` / `gpt-6.2-sol` / `medium` | `7b8f46a60246c93582830ff251c32ab31a8ed907` | CE-009/018/019 reviewed, verified and integrated; required CE019 native smoke passed | `82e9383`; integrated106 tests pass; review fixes accepted; native replay pending | Native smoke, then CE-021 timing evidence |
+| [CE-021](TASKS/CE-021-release-baseline-evidence.md) | blocked | Unassigned / — / — / — / — | — | CE-020; host perf denied, allocation profiler absent, three full runs pending | [Capability preflight](EVIDENCE/profiling-capability-preflight.md); no measurements | Finish replay; collect available evidence without replacing missing profiles |
+| [CE-022](TASKS/CE-022-g1-readiness-review.md) | blocked | Unassigned / — / — / — / — | — | CE-021; remaining native scenarios and owner G1 review | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-023](TASKS/CE-023-world-contract-decisions.md) | complete | specification / `.worktrees/CE-023` / `agent/CE-023` / `gpt-6.3-astra` / `low` | `bcc4d34247da78a1ed928ce62966d965ff17ad08` | Q6 raised floors option A and Q7 rules owner approved in latest structured reply | `485d9a1`; [evidence](EVIDENCE/ce-023-world-contract.md); integrated41 tests pass; owner Q6/Q7 approved | CE-024 ready |
 | [CE-024](TASKS/CE-024-editor-integration-specification.md) | complete | specification / `.worktrees/CE-024` / `agent/CE-024` / `gpt-6.3-astra` / `low` | `2a1a5bbf5c537587725e5c9aa8ebc2f7e9e9bd9d` | CE-023 approved and verified; Q8 decision needed | `9d3372a`; [evidence](EVIDENCE/ce-024-editor-contract.md); integrated52 tests pass; owner Q8 approved | CE-025 and CE-031 ready |
 | [CE-025](TASKS/CE-025-prototype-reuse-assessment.md) | complete | specification / `.worktrees/CE-025` / `agent/CE-025` / `gpt-6.3-astra` / `low` | `17f88a2af5f2f363e75b64169456d6ceb6006f8c` | CE-023/024 agreed, reviewed and integrated | `e2bc8a4`; [assessment](EVIDENCE/prototype-assessment.md); integrated61 tests pass; prototype compilation/native not claimed | G2 runtime still waits for G1 acceptance |
-| [CE-026](TASKS/CE-026-stable-material-batches.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-022, CE-023, CE-025 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-027](TASKS/CE-027-validated-level-value.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-022, CE-023, CE-026 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-028](TASKS/CE-028-world-render-conversion.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-009, CE-026, CE-027 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-029](TASKS/CE-029-coherent-world-replacement.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-013, CE-014, CE-027, CE-028 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-030](TASKS/CE-030-g2-readiness-review.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-022, CE-023, CE-024, CE-025, CE-026, CE-027, CE-028, CE-029 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-026](TASKS/CE-026-stable-material-batches.md) | blocked | Unassigned / — / — / — / — | — | CE-022; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-027](TASKS/CE-027-validated-level-value.md) | blocked | Unassigned / — / — / — / — | — | CE-022, CE-026; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-028](TASKS/CE-028-world-render-conversion.md) | blocked | Unassigned / — / — / — / — | — | CE-026, CE-027; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-029](TASKS/CE-029-coherent-world-replacement.md) | blocked | Unassigned / — / — / — / — | — | CE-027, CE-028; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-030](TASKS/CE-030-g2-readiness-review.md) | blocked | Unassigned / — / — / — / — | — | CE-022, CE-026, CE-027, CE-028, CE-029; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 | [CE-031](TASKS/CE-031-walking-behavior-decisions.md) | complete | specification / `.worktrees/CE-031` / `agent/CE-031` / `gpt-6.3-astra` / `low` | `a49500ff14366eb9f5d9ca43adffbe1ffd86e4ff` | CE-023/024 satisfied; Q9/Q10 and G3 scope unapproved | `0c1e169`; [contract](WALKING-CONTRACT.md); integrated61 tests pass; owner Q9/Q10 and conditional scope approved; no gameplay | Wait for G2 owner acceptance before CE-032 onward |
-| [CE-032](TASKS/CE-032-bounded-simulation-clock.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-030, CE-031 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-033](TASKS/CE-033-player-state-and-intent.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-030, CE-031, CE-032 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-034](TASKS/CE-034-world-contact-queries.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-027, CE-029, CE-030, CE-031 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-035](TASKS/CE-035-bounded-wall-contacts.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-032, CE-033, CE-034 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-036](TASKS/CE-036-gravity-and-floor-support.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-035 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-037](TASKS/CE-037-fall-recovery.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-029, CE-031, CE-036 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-038](TASKS/CE-038-walking-preview-host.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-024, CE-030, CE-033, CE-035, CE-036, CE-037 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
-| [CE-039](TASKS/CE-039-g3-playable-readiness-review.md) | blocked | Unassigned / — / — / — / — | Historical dirty baseline | CE-030, CE-031, CE-032, CE-033, CE-034, CE-035, CE-036, CE-037, CE-038 | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-032](TASKS/CE-032-bounded-simulation-clock.md) | blocked | Unassigned / — / — / — / — | — | CE-030; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-033](TASKS/CE-033-player-state-and-intent.md) | blocked | Unassigned / — / — / — / — | — | CE-030, CE-032; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-034](TASKS/CE-034-world-contact-queries.md) | blocked | Unassigned / — / — / — / — | — | CE-027, CE-029, CE-030; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-035](TASKS/CE-035-bounded-wall-contacts.md) | blocked | Unassigned / — / — / — / — | — | CE-032, CE-033, CE-034; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-036](TASKS/CE-036-gravity-and-floor-support.md) | blocked | Unassigned / — / — / — / — | — | CE-035; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-037](TASKS/CE-037-fall-recovery.md) | blocked | Unassigned / — / — / — / — | — | CE-029, CE-036; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-038](TASKS/CE-038-walking-preview-host.md) | blocked | Unassigned / — / — / — / — | — | CE-030, CE-033, CE-035, CE-036, CE-037; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
+| [CE-039](TASKS/CE-039-g3-playable-readiness-review.md) | blocked | Unassigned / — / — / — / — | — | CE-030, CE-032, CE-033, CE-034, CE-035, CE-036, CE-037, CE-038; inherited owner gate(s) unaccepted | Not implemented / not verified | Wait for listed prerequisites; no gate bypass |
 
-Integration checkout: `/home/tyler/Documents/bella/bella/.worktrees/integration`
-(branch `integration/core-engine`). Worker paths in the table are relative to it.
-CE-007 and CE-013 share only minimal App constructor field removal/addition and
-task-prefixed test additions; integrator preserves both. Shared behavior docs
-are integrator-owned; workers report exact required updates in task evidence.
+## Follow-up integration history
 
-CE-015 interface exception: navigation worker is sole writer of Cargo.toml/lock
-for a Linux-only direct reference to already locked wayland-client 0.29.5 with
-`dlopen`; no upgrade. Actual Wayland backend may acknowledge capture without
-relative-pointer protocol support. Check capability before capture/activation;
-probe failure stays inactive. Real continuous motion remains CE-022 native work.
-Q8 tools, preview transitions and persistence proposals approved by owner on 2026-12-30.
+| Task | Isolated assignment and base | Reviewed result and evidence |
+| --- | --- | --- |
+| CE-011 numeric follow-up | render, `agent/CE-011-fix`, `.worktrees/CE-011-fix`, base `38f11d2e5c7d4ec571f0654a9776f7e66cf3061b`, Astra low | Integrated `b79feec`, 71 tests; [independent review](EVIDENCE/ce-011-independent-review.md) resolved near-plane cancellation. Extreme exact-diagonal precision limit retained. |
+| CE-012 rebase | render, `agent/CE-012`, original base `b8e4cfe`, integrator rebased on `0414b1d5aa60607d5dd6a420ef4394ac93a7acc7`, Astra low | `5708128` + `c76acb5`, 86 tests; [independent analytic test review](EVIDENCE/ce-012-independent-test-review.md) and mutation sensitivity. |
+| CE-015 probe cleanup | startup_qa, `agent/CE-015-cleanup`, `.worktrees/CE-015-cleanup`, base `55420f0626286c4f5bb95adf14cf2ef2222ccf30`, Sol medium | `54c7177`/`3051648`, 90 tests; [cleanup evidence](EVIDENCE/ce-015-probe-cleanup.md). Bounded private child, live executable pinning, no unsafe/dependency change; host support status40 and no warning. |
+| CE-017 review fixes | navigation, `agent/CE-017`, base `b8e4cfec4edaced7bf0355b546705adb7f76dd88`, Astra low | Integrated `0414b1d`, 80 tests; known fatal acquire/present and adapter panic cases reach cleanup; unrelated panics propagate. [Evidence](EVIDENCE/ce-017-display.md). |
+| CE-019 review fixes | timing, `agent/CE-019`, base `f8a199d9c66332532f2a5c0d4b47870c6aa6cd9e`, Sol medium | Integrated `8dffea9`, 98 combined tests; per-redraw cached output checks and WGPU_POWER_PREF recording. [Native smoke](EVIDENCE/ce-019-native-smoke.md). |
+| CE-020 review fixes | timing, `agent/CE-020`, base `7b8f46a60246c93582830ff251c32ab31a8ed907`, Sol medium | Integrated `82e9383`, 106 tests; coherent abort/live recapture and special-file rejection reviewed. Native replay pending. |
 
-## Independent reviews
+Exact task requirements remain in TASKS and PLAN. Shared App ownership was split
+between render setup/placement and host input/timing; the integrator preserved
+both caller/test sets. Timing and probe cleanup agreed the private first-main
+probe hook and existing probe function as an explicit ownership exception.
+No worker edited the primary checkout or another worker's branch.
 
-| Review | Agent / checkout / model / effort | Source and comparison base | State / next action |
+## Independent reviews and supporting work
+
+| Review or investigation | Agent and configuration | Exact reviewed source / result | Evidence |
 | --- | --- | --- | --- |
-| CE-016 | specification / `.worktrees/review-CE016` detached / gpt-6.3-astra / low | `ce471f0c3467c1813b406bcb304b1b4529333248` vs `a49500ff14366eb9f5d9ca43adffbe1ffd86e4ff` | Reviewed; [report](EVIDENCE/ce-016-independent-review.md), no blocking findings; static only. |
+| CE-016 presentation | specification, gpt-6.3-astra low | `ce471f0` vs `a49500f`; no blocking static finding; native minimize/GPU limitations | [Report](EVIDENCE/ce-016-independent-review.md) |
+| CE-011 numeric/winding | specification, gpt-6.3-astra low | `8bc7f0d` then `6a8355b`; concrete cancellation fixed; 120,750 polygon cases | [Report](EVIDENCE/ce-011-independent-review.md) |
+| CE-012 analytic assertions | navigation, gpt-6.3-astra low | frozen blob `538829c6cb800de03cb34d89050fb8f624180c9c`; no blocker | [Report](EVIDENCE/ce-012-independent-test-review.md) |
+| CE-017 native error boundaries | specification, gpt-6.3-astra low | `eef91db` then `eca6f0c`; two findings fixed and re-reviewed | [Task evidence](EVIDENCE/ce-017-display.md) |
+| Isolated negative startup | startup_qa, gpt-6.2-sol medium | `f8a199d`; six actual failed launches, exit1/context; 86 tests | [Report](EVIDENCE/native-negative-startup-review.md) |
+| Probe cleanup | timing then timing_review, gpt-6.2-sol medium | `2fc3f19` then `a5819ab`; executable-path finding fixed; four focused tests | [Report](EVIDENCE/ce-015-probe-cleanup.md) |
+| CE-019 source and native raw data | timing_review, gpt-6.2-sol medium | `a643a2a` then `f58a9dc`; both findings fixed; 120-row artifact fully reconciles | [Artifact audit](EVIDENCE/ce-019-independent-smoke-audit.md) |
+| CE-020 replay/lifecycle/assets | timing_review, gpt-6.2-sol medium | `3e5d9da` then `134f84b`; both findings fixed; eight focused tests | [Task evidence](EVIDENCE/ce-020-reference-replay.md) |
+| Current behavior docs | docs, gpt-6-luna high | `6a12223` integrated with corrections as `55420f0`, then `d72365e` as `85fb24d`; 86/98 tests | [Reconciliation](EVIDENCE/documentation-reconciliation.md) |
+| Profiling options and capabilities | profiling_options, gpt-6-luna high; initial specification Astra low | Host perf denied; no usable installed allocation profiler; no install/settings changes | [Preflight](EVIDENCE/profiling-capability-preflight.md) |
 
-| CE-011 | specification / `.worktrees/review-CE011` detached / gpt-6.3-astra / low | `8bc7f0d` vs `a49500ff14366eb9f5d9ca43adffbe1ffd86e4ff` | Completed: medium, high-confidence near-plane cancellation finding; numeric follow-up assigned. 120,750 independent polygon permutations otherwise passed. |
+All review checkouts are isolated detached snapshots under `.worktrees/review-*`.
+Detailed source/check identities remain in linked task reports. No review or
+compile result stands in for observed native effects or owner acceptance.
 
-## Model policy update
+## Current execution and next actions
 
-Owner update during this run: retain current orchestrator configuration.
-New implementation, automated testing and code-review agents use
-`gpt-6.2-sol` / `medium`. New documentation, repository exploration and routine
-agents use `gpt-6-luna` / `high`. Both exact configurations are available.
-Existing Astra workers completed their current assignments; historical model
-records remain unchanged. No custom repository agent override was found.
-Astra is reserved for demonstrably complex engineering; do not silently upgrade.
+- Integrator: serial native slot, integration, actual verification and this dashboard.
+- CE-020 implementation/review is handed off; a short native replay will be run
+  next. Owner confirmed availability for that activation and three subsequent
+  full 10-second warmup/60-second replay captures.
+- Pause competing builds and demos during full captures. Keep each capture in a
+  fresh process/directory and freeze the measured revision. Collect every failed
+  attempt, raw rows and metadata; do not trim slow frames.
+- CE-021 may collect timing evidence after CE-020 native acceptance, but required
+  CPU/allocation profiles remain blocked. Host power profile is balanced; host
+  GPU access works, while sandbox GPU access does not. Perf remains denied at
+  paranoid4. Missing package payloads are not a measured allocation profile.
+- CE-022 remains blocked on CE-021, required native scenarios and owner review.
+  G2 runtime cannot begin before accepted G1; G3 cannot begin before accepted G2.
 
-## Additional parallel assignments
+## Worker model policy
 
-| Assignment | Agent / worktree / branch / model / effort | Exact base | Ownership and next action |
-| --- | --- | --- | --- |
-| Behavior-document reconciliation | docs / `.worktrees/docs-reconcile` / `agent/docs-reconcile` / gpt-6-luna / high | `f8a199d9c66332532f2a5c0d4b47870c6aa6cd9e` | Own architecture, PRD, PLAN, DECISIONS and agreed task integration notes; never EXECUTION. Reconcile observed behavior, preserve historical evidence and unaccepted gates. |
-| Isolated negative-startup QA | startup_qa / `.worktrees/native-negative-checks` / `agent/native-negative-checks` / gpt-6.2-sol / medium | `f8a199d9c66332532f2a5c0d4b47870c6aa6cd9e` | Read source; own EVIDENCE/native-negative-startup-review.md only. Test isolated asset failures and forced unavailable backend; no visible window, GPU acceptance or profiler claims. |
-
-Native slot: integrator completed bounded host smoke at d2dcab7, timeout124;
-[report](EVIDENCE/integrated-native-smoke.md). No visual or gate acceptance.
-QA investigates the observed Wayland registry cleanup warning read-only before
-any scoped source exception. Its six isolated negative launches and86 tests
-passed; evidence handoff pending. Luna documentation work and Sol timing remain
-active; no new Astra worker was created after the cost policy update.
-
-| CE-015 probe cleanup follow-up | startup_qa / `.worktrees/CE-015-cleanup` / `agent/CE-015-cleanup` / gpt-6.2-sol / medium | `55420f0626286c4f5bb95adf14cf2ef2222ccf30` | In progress: exact ownership is new relative_motion module, existing probe helper, private first-main hook/module declaration, tests and task-specific evidence. Timing begins after extent and does not touch this seam. Safe child process, no new dependency/unsafe. |
-
-Documentation reconciliation integrated as55420f0 with86 tests passing; integrator
-corrected the blanket no-smoke statement and CE031's completed status during
-review. Startup QA evidence integrated asb0b1d40 with86 tests passing. Both old
-Astra reviewers are idle; new timing, QA and documentation work followed the
-updated cost policy. The observed registry warning is a small Rust userdata leak,
-not a leaked socket/server object; cleanup is assigned without changing policy.
-
-| CE-019 independent review | timing_review / `.worktrees/review-CE019` detached / gpt-6.2-sol / medium | `a643a2adaa1abaa9f380abca174b8d26c4345ce3` vs `f8a199d9c66332532f2a5c0d4b47870c6aa6cd9e` | In progress; provenance, interval accounting, bounds, aborts and host integration review. |
-
-CE-020 dispatched after reviewed CE019 integration and actual120-row native smoke.
-Same approved Sol-medium implementation worker, new isolated task worktree.
-Independent smoke-CSV verification is assigned to timing_review (Sol medium),
-read-only against the committed raw native artifact. No timing speed assertion
-or G1 gate acceptance follows from the short smoke.
-
-| Evidence readability/capability reconciliation | docs / `.worktrees/evidence-reconcile` / `agent/evidence-reconcile` / gpt-6-luna / high | `29a40a447291c234a1e7bf87fd5dd75e4e40e7eb` | Own only ce011/ce012 independent review reports and profiling-capability preflight; preserve historical facts and append host observations, no gate acceptance. |
-
-CE019 native acceptance within task scope: actual120-row live smoke, release
-metadata and normal Escape status0; owner confirmed initial scene. This opens
-CE020 implementation, not G1. Normal close and other lifecycle scenarios remain.
-Host perf permission probe was also denied, power profile readbalanced; GPU
-access is available on the authorized host despite missing sandbox device nodes.
-
-Independent CE019 smoke artifact audit completed: all raw row accounting,
-quantiles, provenance and summary fields reconcile; [report](EVIDENCE/ce-019-independent-smoke-audit.md).
-Evidence reconciliation integrated as85fb24d,98 tests passing. No speed/gate
-acceptance follows from the short live capture. CE020 implementation continues.
-
-| CE-020 independent review | timing_review / `.worktrees/review-CE020` detached / gpt-6.2-sol / medium | `3e5d9daf0f64eee0a9fee20db6f25415490405e7` vs `7b8f46a60246c93582830ff251c32ab31a8ed907` | In progress; exact route/phase accounting, snapshot identity and input/exit behavior. |
+Initial owner-approved workers used `gpt-6.3-astra` / `low` because requested
+Sol/light was unavailable and the owner selected Astra. Historical records are
+retained. The later cost policy uses explicit `gpt-6.2-sol` / `medium` for new
+implementation, automated testing and code review, and `gpt-6-luna` / `high` for
+new documentation, exploration and routine work. Both configurations are
+available; no repository override was found. The orchestrator configuration is
+unchanged. Completed Astra workers were retained idle rather than terminated.
+No new Astra worker was created after the policy update.
