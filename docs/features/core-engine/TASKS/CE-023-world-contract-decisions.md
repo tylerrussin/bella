@@ -2,7 +2,7 @@
 
 Milestone: M5. Gate: G2. Traceability: FR-07; Q6, Q7.
 
-Status: Awaiting owner review of the [draft world contract](../WORLD-CONTRACT.md). Q6/Q7 block completion and dependent work.
+Status: Complete. Owner decisions Q6/Q7 are recorded in the [world contract](../WORLD-CONTRACT.md). G2 remains open.
 
 Dependencies: [CE-002](CE-002-g1-behavior-decisions.md)
 
@@ -40,10 +40,17 @@ PRD.md; ARCHITECTURE.md; DECISIONS.md; proposed WORLD-CONTRACT.md.
 
 ## Specification review
 
-Reviewed runtime source at clean base ce8b024a51ca8ab3f8a67be0852772193d2abdc4
-under CE-002. Manually traced the draft fixture and table against the proposed
-occupancy, key, pose and replacement rules. The eight supported cells include
-the spawn and routes to both gaps. No discrepancy found in the tabletop cases.
-The fixture is a proposal only. No gameplay or rendering result is claimed.
-The owner still needs to select dimensions, height and occupancy rules (Q6)
-and reference, spawn and failure policies (Q7).
+Reviewed clean base bcc4d34247da78a1ed928ce62966d965ff17ad08 and the
+2026-12-30 structured owner replies under CE-002. The contract supersedes
+the uniform-height draft. Manually traced the fixture's 20 cells, interval
+boundaries, exposed risers, block bases, both gaps, material identities,
+spawn and replacement cases against the agreed rules. The tabletop results
+in the contract matched the rules. Both reference asset checksums passed
+with `sha256sum --check SHA256SUMS` in assets/reference. No rendering,
+collision or gameplay acceptance is claimed. CE-028 owns fixture rendering
+and G3 retains body clearance and movement decisions.
+
+All nine relative links resolved. Checked the diagram's dimensions, counts,
+raised cell and gap positions. `bash scripts/verify.sh` with CARGO_TARGET_DIR
+unset passed all 41 tests, the scoped format check, Clippy, check and debug
+build. Existing warnings remain (18 binary Clippy and 8 binary build warnings).
