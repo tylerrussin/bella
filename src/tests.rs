@@ -1,9 +1,7 @@
 use crate::camera::Camera;
 use crate::geometry::{Mesh, Triangle};
 use crate::input::InputState;
-use crate::math::mat4::{
-    identity, make_projection, matrix_point_at, matrix_quick_inverse, translation,
-};
+use crate::math::mat4::{Projection, identity, matrix_point_at, matrix_quick_inverse, translation};
 use crate::math::vec2::Vec2;
 use crate::math::vec3::Vec3;
 use crate::renderer::{
@@ -290,7 +288,7 @@ fn full_pipeline_draws_visible_geometry_and_resets_next_frame() {
     };
     let mut frame = vec![99; 16 * 16 * 4];
     let mut depth = vec![0.0; 16 * 16];
-    let projection = make_projection(90.0, 1.0, 0.1, 1000.0);
+    let projection = Projection::new(90.0, 1.0, 0.1, 1000.0).unwrap();
     let texture = vec![100, 150, 200, 255];
     for visible in [true, false] {
         if !visible {
@@ -421,7 +419,8 @@ fn reference_pose_shows_orientation_and_foreground_occlusion() {
         .to_rgba8();
     let mut frame = vec![0; 800 * 600 * 4];
     let mut depth = vec![f32::INFINITY; 800 * 600];
-    let projection = make_projection(90.0, 600.0 / 800.0, 0.1, 1000.0);
+    let projection =
+        Projection::new(90.0, Extent::default().height_over_width(), 0.1, 1000.0).unwrap();
     let mut target = RenderTarget::new(Extent::default(), &mut frame, &mut depth).unwrap();
     target.clear();
     crate::renderer::renderer::render_mesh(
@@ -444,7 +443,7 @@ fn reference_pose_shows_orientation_and_foreground_occlusion() {
         assert_eq!(&frame[offset..offset + 4], &expected);
     }
     for (x, y, z) in [(400, 340, 6.0), (400, 280, 14.0)] {
-        let projected = Vec3::new(0.0, 0.0, z).matrix_multiply_vector(&projection);
+        let projected = Vec3::new(0.0, 0.0, z).matrix_multiply_vector(projection.matrix());
         close(depth[y * 800 + x], projected.z / projected.w);
     }
 }
@@ -1243,5 +1242,89 @@ mod ce013 {
         let resumed = start + Duration::from_secs(60);
         assert_eq!(clock.tick(resumed), Duration::ZERO);
         assert_eq!(clock.tick(resumed + step), step);
+    }
+}
+
+#[test]
+fn ce008_rejects_invalid_or_unrepresentable_projection() {
+    for bad in [0.0, -1.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        assert!(Projection::new(bad, 1.0, 0.1, 100.0).is_none());
+        assert!(Projection::new(90.0, bad, 0.1, 100.0).is_none());
+        assert!(Projection::new(90.0, 1.0, bad, 100.0).is_none());
+        assert!(Projection::new(90.0, 1.0, 0.1, bad).is_none());
+    }
+    for (fov, aspect, near, far) in [
+        (180.0, 1.0, 0.1, 100.0),
+        (181.0, 1.0, 0.1, 100.0),
+        (90.0, 1.0, 2.0, 2.0),
+        (90.0, 1.0, 3.0, 2.0),
+        (f32::MIN_POSITIVE, 1.0, 0.1, 100.0),
+        (45.0, f32::MAX, 0.1, 100.0),
+        (90.0, 1.0, 2.0, f32::MAX),
+        (90.0, 1.0, 1e-30, 1e-29),
+    ] {
+        assert!(Projection::new(fov, aspect, near, far).is_none());
+    }
+    let mut config = crate::app::DemoConfig::reference(".");
+    config.near = config.far;
+    assert!(matches!(
+        crate::app::App::new(Extent::default(), &config),
+        Err(crate::app::StartupError::InvalidProjection)
+    ));
+}
+
+#[test]
+fn ce008_depth_and_viewport_use_internal_aspect() {
+    for (width, height, x, y) in [(800, 600, 550.0, 150.0), (600, 800, 500.0, 200.0)] {
+        let extent = Extent::new(width, height).unwrap();
+        let projection = Projection::new(90.0, extent.height_over_width(), 2.0, 32.0).unwrap();
+        for (z, depth) in [(2.0, 0.0), (32.0, 1.0)] {
+            let clip = Vec3::new(z * 0.5, z * 0.5, z).matrix_multiply_vector(projection.matrix());
+            close(clip.w, z);
+            close(clip.z / clip.w, depth);
+            // The legacy 3.14159 approximation shifts these by < 0.001 pixel.
+            assert!(((1.0 + clip.x / clip.w) * width as f32 * 0.5 - x).abs() < 0.001);
+            assert!(((1.0 - clip.y / clip.w) * height as f32 * 0.5 - y).abs() < 0.001);
+        }
+    }
+}
+
+#[test]
+fn ce008_mesh_clips_crossing_triangle_at_configured_near() {
+    let mesh = Mesh {
+        tris: vec![Triangle {
+            p: [
+                Vec3::new(-1.0, -1.0, 2.0),
+                Vec3::new(0.0, 1.0, 1.0),
+                Vec3::new(1.0, -1.0, 2.0),
+            ],
+            ..Triangle::default()
+        }],
+    };
+    let extent = Extent::new(16, 16).unwrap();
+    for (near, visible_top, visible_base) in
+        [(1.0, true, true), (1.5, false, true), (2.5, false, false)]
+    {
+        let mut frame = [0; 16 * 16 * 4];
+        let mut depth = [0.0; 16 * 16];
+        let mut target = RenderTarget::new(extent, &mut frame, &mut depth).unwrap();
+        target.clear();
+        let projection = Projection::new(90.0, extent.height_over_width(), near, 8.0).unwrap();
+        crate::renderer::renderer::render_mesh(
+            &mut target,
+            &mesh,
+            Vec3::default(),
+            Vec3::new(0.0, 0.0, 1.0),
+            &projection,
+            &identity(),
+            TextureView::new(1, 1, &[255; 4]).unwrap(),
+        );
+        // At near=1.5 both intersections lie at y=0 in view space (screen y=8).
+        assert_eq!(depth[6 * 16 + 8].is_finite(), visible_top);
+        assert_eq!(depth[10 * 16 + 8].is_finite(), visible_base);
+        assert!(depth.iter().all(|z| *z >= -1e-5));
+        if !visible_base {
+            assert!(depth.iter().all(|z| z.is_infinite()));
+        }
     }
 }

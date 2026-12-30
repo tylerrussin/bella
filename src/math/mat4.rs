@@ -112,7 +112,53 @@ pub fn translation(x: f32, y: f32, z: f32) -> Mat4x4 {
     mat.set(3, 3, 1.0);
     mat
 }
-pub fn make_projection(fov_deg: f32, aspect_ratio: f32, near: f32, far: f32) -> Mat4x4 {
+
+/// The depth planes and row-vector matrix are built together and cannot diverge.
+pub struct Projection {
+    matrix: Mat4x4,
+    near: f32,
+    far: f32,
+}
+
+impl Projection {
+    /// Vertical FOV in degrees. Bella uses height / width for the X scale.
+    pub fn new(fov_deg: f32, aspect: f32, near: f32, far: f32) -> Option<Self> {
+        if ![fov_deg, aspect, near, far].into_iter().all(f32::is_finite)
+            || fov_deg <= 0.0 || fov_deg >= 180.0 || aspect <= 0.0
+            || near <= 0.0 || near >= far
+        {
+            return None;
+        }
+
+        // Finite inputs can still overflow the legacy f32 formula or collapse
+        // the depth interval through cancellation. Check the actual mapping.
+        let matrix = make_projection(fov_deg, aspect, near, far);
+        if !matrix.m.iter().all(|v| v.is_finite())
+            || matrix.get(0, 0) <= 0.0 || matrix.get(1, 1) <= 0.0
+            || !near.recip().is_finite()
+        {
+            return None;
+        }
+        for (z, expected) in [(near, 0.0), (far, 1.0)] {
+            let clip = Vec3::new(0.0, 0.0, z).matrix_multiply_vector(&matrix);
+            let depth = clip.z / clip.w;
+            if !depth.is_finite() || (depth - expected).abs() > 1e-5 {
+                return None;
+            }
+        }
+        Some(Self { matrix, near, far })
+    }
+
+    pub fn matrix(&self) -> &Mat4x4 {
+        &self.matrix
+    }
+
+    pub fn planes(&self) -> (f32, f32) {
+        (self.near, self.far)
+    }
+}
+
+fn make_projection(fov_deg: f32, aspect_ratio: f32, near: f32, far: f32) -> Mat4x4 {
     let fov_rad = 1.0 / (fov_deg * 0.5 / 180.0 * 3.14159).tan();
     let mut mat = Mat4x4::new();
     mat.set(0, 0, aspect_ratio * fov_rad);

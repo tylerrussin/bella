@@ -46,6 +46,10 @@ impl Extent {
         (self.width, self.height)
     }
 
+    pub fn height_over_width(self) -> f32 {
+        self.height as f32 / self.width as f32
+    }
+
     pub fn pixels(self) -> usize {
         self.pixels
     }

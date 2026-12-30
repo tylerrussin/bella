@@ -14,7 +14,7 @@ use crate::geometry::Mesh;
 use crate::input::InputState;
 use crate::loader::texture::{Texture, TextureError, load_texture};
 use crate::loader::{load_obj, obj::ObjError};
-use crate::math::mat4::{identity, make_projection, Mat4x4};
+use crate::math::mat4::{identity, Mat4x4, Projection};
 use crate::math::vec3::Vec3;
 use crate::renderer::{Extent, LayoutError, RenderTarget, TextureView, renderer::render_mesh};
 
@@ -26,6 +26,9 @@ pub struct DemoConfig {
     pub camera_yaw: f32,
     pub camera_pitch: f32,
     pub world: Mat4x4,
+    pub vertical_fov_deg: f32,
+    pub near: f32,
+    pub far: f32,
 }
 
 impl DemoConfig {
@@ -37,6 +40,9 @@ impl DemoConfig {
             camera_yaw: 0.0,
             camera_pitch: 0.0,
             world: identity(),
+            vertical_fov_deg: 90.0,
+            near: 0.1,
+            far: 1000.0,
         }
     }
 }
@@ -44,6 +50,7 @@ impl DemoConfig {
 #[derive(Debug)]
 pub enum StartupError {
     NonfiniteTransform,
+    InvalidProjection,
     Obj(ObjError),
     Texture(TextureError),
 }
@@ -51,6 +58,7 @@ pub enum StartupError {
 impl fmt::Display for StartupError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidProjection => return write!(f, "use a finite vertical FOV between 0 and 180 degrees and representable 0 < near < far in DemoConfig"),
             Self::NonfiniteTransform => return write!(f, "supply finite camera and world transform values in DemoConfig"),
             Self::Obj(error) => write!(f, "{error}; check the OBJ path/read access and supported triangular v/vt import format")?,
             Self::Texture(error) => write!(f, "{error}")?,
@@ -62,7 +70,7 @@ impl fmt::Display for StartupError {
 impl std::error::Error for StartupError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         Some(match self {
-            Self::NonfiniteTransform => return None,
+            Self::NonfiniteTransform | Self::InvalidProjection => return None,
             Self::Obj(error) => error,
             Self::Texture(error) => error,
         })
@@ -76,7 +84,7 @@ pub struct App {
     camera: Camera,
     input: InputState,
 
-    projection: Mat4x4,
+    projection: Projection,
     depth_buffer: Vec<f32>,
 
     mouse_sensitivity: f32,
@@ -97,20 +105,19 @@ impl App {
             return Err(StartupError::NonfiniteTransform);
         }
 
+        let projection = Projection::new(
+            demo.vertical_fov_deg,
+            extent.height_over_width(),
+            demo.near,
+            demo.far,
+        ).ok_or(StartupError::InvalidProjection)?;
+
         // Neither resource nor runtime state is published until both loads succeed.
         let mesh = load_obj(&demo.mesh_path).map_err(StartupError::Obj)?;
         let texture = load_texture(&demo.texture_path).map_err(StartupError::Texture)?;
         let mut camera = Camera::new(demo.camera_position);
         camera.yaw = demo.camera_yaw;
         camera.pitch = demo.camera_pitch;
-
-        let (width, height) = extent.dimensions();
-        let projection = make_projection(
-            90.0,
-            height as f32 / width as f32,
-            0.1,
-            1000.0,
-        );
 
         let depth_buffer =
             vec![f32::INFINITY; extent.pixels()];

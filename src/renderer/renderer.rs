@@ -1,7 +1,7 @@
 use crate::geometry::{Mesh, Triangle};
 use crate::math::vec3::Vec3;
 use crate::math::mat4::{
-    Mat4x4,
+    Mat4x4, Projection,
     identity,
     rotation_x,
     rotation_z,
@@ -23,7 +23,7 @@ pub fn render_screen(
     mesh: &Mesh,
     camera: Vec3,
     look_dir: Vec3,
-    projection: &Mat4x4,
+    projection: &Projection,
     theta: f32,
     texture: TextureView<'_>,
 ) {
@@ -50,12 +50,13 @@ pub fn render_mesh(
     mesh: &Mesh,
     camera: Vec3,
     look_dir: Vec3,
-    projection: &Mat4x4,
+    projection: &Projection,
     mat_world: &Mat4x4,
     texture: TextureView<'_>,
 ) {
 
     let (width, height) = target.dimensions();
+    let (near, _) = projection.planes();
     let v_target = camera + look_dir;
 
     let v_up = Vec3 {
@@ -141,7 +142,7 @@ pub fn render_mesh(
             let (first, rest) = clipped.split_at_mut(1);
 
             let n_clipped_triangles = triangle_clip_against_plane(
-                Vec3 { x: 0.0, y: 0.0, z: 0.1, w: 1.0 },
+                Vec3 { x: 0.0, y: 0.0, z: near, w: 1.0 },
                 Vec3 { x: 0.0, y: 0.0, z: 1.0, w: 1.0 },
                 &tri_viewed,
                 &mut first[0],
@@ -154,9 +155,9 @@ pub fn render_mesh(
                 // Project triangles from 3D --> 2D
                 let mut tri_projected = Triangle {
                     p: [
-                        clipped[n].p[0].matrix_multiply_vector(projection),
-                        clipped[n].p[1].matrix_multiply_vector(projection),
-                        clipped[n].p[2].matrix_multiply_vector(projection),
+                        clipped[n].p[0].matrix_multiply_vector(projection.matrix()),
+                        clipped[n].p[1].matrix_multiply_vector(projection.matrix()),
+                        clipped[n].p[2].matrix_multiply_vector(projection.matrix()),
                     ],
                     uv: [
                         clipped[n].uv[0],
