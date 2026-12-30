@@ -255,3 +255,11 @@ Same approved Sol-medium implementation worker, new isolated task worktree.
 Independent smoke-CSV verification is assigned to timing_review (Sol medium),
 read-only against the committed raw native artifact. No timing speed assertion
 or G1 gate acceptance follows from the short smoke.
+
+| Evidence readability/capability reconciliation | docs / `.worktrees/evidence-reconcile` / `agent/evidence-reconcile` / gpt-6-luna / high | `29a40a447291c234a1e7bf87fd5dd75e4e40e7eb` | Own only ce011/ce012 independent review reports and profiling-capability preflight; preserve historical facts and append host observations, no gate acceptance. |
+
+CE019 native acceptance within task scope: actual120-row live smoke, release
+metadata and normal Escape status0; owner confirmed initial scene. This opens
+CE020 implementation, not G1. Normal close and other lifecycle scenarios remain.
+Host perf permission probe was also denied, power profile readbalanced; GPU
+access is available on the authorized host despite missing sandbox device nodes.
