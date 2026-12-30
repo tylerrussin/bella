@@ -15,9 +15,11 @@ use crate::geometry::Mesh;
 use crate::input::{InputState, MovementKey};
 use crate::loader::texture::{Texture, TextureError, load_texture};
 use crate::loader::{load_obj, obj::ObjError};
-use crate::math::mat4::{identity, Mat4x4, Projection};
+use crate::math::mat4::{
+    identity, multiply_matrix, rotation_x, rotation_z, translation, Mat4x4, Projection,
+};
 use crate::math::vec3::Vec3;
-use crate::renderer::{Extent, LayoutError, RenderTarget, TextureView, renderer::render_mesh};
+use crate::renderer::{Extent, LayoutError, RenderTarget, TextureView, render_mesh};
 
 /// Code-level demo selection; relative paths resolve from the caller's working directory.
 pub struct DemoConfig {
@@ -33,11 +35,18 @@ pub struct DemoConfig {
 }
 
 impl DemoConfig {
+    /// Optional placement for the legacy local mesh. Row vectors rotate about
+    /// X, then Z (radians), then translate 16 units along +Z.
+    pub fn legacy_world(theta: f32) -> Mat4x4 {
+        let rotation = multiply_matrix(&rotation_x(theta), &rotation_z(theta * 0.5));
+        multiply_matrix(&rotation, &translation(0.0, 0.0, 16.0))
+    }
+
     pub fn reference(root: impl AsRef<Path>) -> Self {
         Self {
             mesh_path: root.as_ref().join("assets/reference/scene.obj"),
             texture_path: root.as_ref().join("assets/reference/orientation.png"),
-            camera_position: Vec3::new(0.0, 1.7, 0.0),
+            camera_position: Vec3::point(0.0, 1.7, 0.0),
             camera_yaw: 0.0,
             camera_pitch: 0.0,
             world: identity(),

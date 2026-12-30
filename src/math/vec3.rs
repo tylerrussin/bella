@@ -94,9 +94,18 @@ impl Div<f32> for Vec3 {
 }
 
 impl Vec3 {
-    pub fn new(x: f32, y: f32, z:f32) -> Self {
-        Vec3 {x, y, z, w: 1.0}
+    pub fn new(x: f32, y: f32, z: f32) -> Self {
+        Self::point(x, y, z)
     }
+
+    pub fn point(x: f32, y: f32, z: f32) -> Self {
+        Self { x, y, z, w: 1.0 }
+    }
+
+    pub fn direction(x: f32, y: f32, z: f32) -> Self {
+        Self { x, y, z, w: 0.0 }
+    }
+
     pub fn dot(self, other: Vec3) -> f32 {
         self.x * other.x + self.y * other.y + self.z * other.z
     }

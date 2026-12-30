@@ -5,7 +5,7 @@ use crate::math::mat4::{Projection, identity, matrix_point_at, matrix_quick_inve
 use crate::math::vec2::Vec2;
 use crate::math::vec3::Vec3;
 use crate::renderer::{
-    Extent, LayoutError, RenderTarget, TextureView, fill_triangle, render_screen,
+    Extent, LayoutError, RenderTarget, TextureView, fill_triangle, render_mesh,
     triangle_clip_against_plane,
 };
 use winit::event::DeviceEvent;
@@ -296,7 +296,8 @@ fn full_pipeline_draws_visible_geometry_and_resets_next_frame() {
         }
         let mut target =
             RenderTarget::new(Extent::new(16, 16).unwrap(), &mut frame, &mut depth).unwrap();
-        render_screen(
+        target.clear();
+        render_mesh(
             &mut target,
             &mesh,
             Vec3::default(),
@@ -307,7 +308,7 @@ fn full_pipeline_draws_visible_geometry_and_resets_next_frame() {
                 w: 0.0,
             },
             &projection,
-            0.0,
+            &crate::app::DemoConfig::legacy_world(0.0),
             TextureView::new(1, 1, &texture).unwrap(),
         );
         if visible {
@@ -423,7 +424,7 @@ fn reference_pose_shows_orientation_and_foreground_occlusion() {
         Projection::new(90.0, Extent::default().height_over_width(), 0.1, 1000.0).unwrap();
     let mut target = RenderTarget::new(Extent::default(), &mut frame, &mut depth).unwrap();
     target.clear();
-    crate::renderer::renderer::render_mesh(
+    render_mesh(
         &mut target,
         &mesh,
         Vec3::new(0.0, 1.7, 0.0),
@@ -1313,7 +1314,7 @@ fn ce008_mesh_clips_crossing_triangle_at_configured_near() {
         let mut target = RenderTarget::new(extent, &mut frame, &mut depth).unwrap();
         target.clear();
         let projection = Projection::new(90.0, extent.height_over_width(), near, 8.0).unwrap();
-        crate::renderer::renderer::render_mesh(
+        render_mesh(
             &mut target,
             &mesh,
             Vec3::default(),
@@ -1465,5 +1466,109 @@ mod ce014 {
         unchanged(&mut app);
         assert_eq!(app.handle_key(Escape, Pressed, false), Exit);
         assert_eq!(app.handle_window_event(&CloseRequested), Exit);
+    }
+}
+
+mod ce009 {
+    use super::*;
+    use crate::app::DemoConfig;
+    use crate::math::mat4::{Mat4x4, rotation_x, rotation_z};
+    use std::f32::consts::FRAC_PI_2;
+
+    #[test]
+    fn ce009_axes_and_row_vector_composition_distinguish_points_from_directions() {
+        let x = Vec3::direction(1.0, 0.0, 0.0);
+        let y = Vec3::direction(0.0, 1.0, 0.0);
+        let z = Vec3::direction(0.0, 0.0, 1.0);
+        same_position(y.matrix_multiply_vector(&rotation_x(FRAC_PI_2)), z);
+        same_position(x.matrix_multiply_vector(&rotation_z(FRAC_PI_2)), y);
+        let world = DemoConfig::legacy_world(FRAC_PI_2);
+        // X rotation takes +Y to +Z before the Z rotation, which leaves it fixed.
+        same_position(y.matrix_multiply_vector(&world), z);
+        let point = Vec3::point(0.0, 1.0, 0.0);
+        same_position(
+            point.matrix_multiply_vector(&world),
+            Vec3::point(0.0, 0.0, 17.0),
+        );
+        close((point - Vec3::point(1.0, 2.0, 3.0)).w, 1.0);
+        close((y + point).w, 0.0);
+    }
+
+    fn triangle(z: f32) -> Mesh {
+        Mesh {
+            tris: vec![Triangle {
+                p: [
+                    Vec3::point(-4.0, -4.0, z),
+                    Vec3::point(0.0, 4.0, z),
+                    Vec3::point(4.0, -4.0, z),
+                ],
+                ..Triangle::default()
+            }],
+        }
+    }
+
+    fn draw(draws: &[(&Mesh, &Mat4x4, [u8; 4])]) -> (Vec<u8>, Vec<f32>) {
+        let extent = Extent::new(32, 32).unwrap();
+        let mut frame = vec![99; extent.pixels() * 4];
+        let mut depth = vec![0.0; extent.pixels()];
+        let mut target = RenderTarget::new(extent, &mut frame, &mut depth).unwrap();
+        let projection = Projection::new(90.0, extent.height_over_width(), 1.0, 32.0).unwrap();
+        target.clear();
+        for (mesh, world, rgba) in draws {
+            render_mesh(
+                &mut target,
+                mesh,
+                Vec3::default(),
+                Vec3::direction(0.0, 0.0, 1.0),
+                &projection,
+                world,
+                TextureView::new(1, 1, rgba).unwrap(),
+            );
+        }
+        (frame, depth)
+    }
+
+    #[test]
+    fn ce009_explicit_demo_matches_independently_placed_geometry() {
+        let theta = 0.63_f32;
+        let mut placed = triangle(0.0);
+        // Expand the old X then Z rotation by hand for points on local z=0.
+        let (sx, cx) = theta.sin_cos();
+        let (sz, cz) = (theta * 0.5).sin_cos();
+        for p in &mut placed.tris[0].p {
+            *p = Vec3::point(
+                p.x * cz - p.y * cx * sz,
+                p.x * sz + p.y * cx * cz,
+                16.0 + p.y * sx,
+            );
+        }
+        let (expected, depth) = draw(&[(&placed, &identity(), [255; 4])]);
+        let (actual, explicit_depth) =
+            draw(&[(&triangle(0.0), &DemoConfig::legacy_world(theta), [255; 4])]);
+        assert!(depth.iter().any(|z| z.is_finite()));
+        assert_eq!(actual, expected);
+        for (a, b) in explicit_depth.into_iter().zip(depth) {
+            if b.is_infinite() {
+                assert_eq!(a, b);
+            } else {
+                close(a, b);
+            }
+        }
+    }
+
+    #[test]
+    fn ce009_identity_world_preserves_depth_across_mesh_draws() {
+        let near = triangle(4.0);
+        let far = triangle(8.0);
+        let world = identity();
+        let red = (&near, &world, [255, 0, 0, 255]);
+        let blue = (&far, &world, [0, 0, 255, 255]);
+        let center = 16 * 32 + 16;
+        for draws in [[red, blue], [blue, red]] {
+            let (frame, depth) = draw(&draws);
+            assert_eq!(&frame[center * 4..center * 4 + 4], &red.2);
+            // For near=1, far=32, projected depth at view z=4 is 24/31.
+            close(depth[center], 24.0 / 31.0);
+        }
     }
 }

@@ -8,4 +8,4 @@ pub mod renderer;
 pub use rasterizer::fill_triangle;
 pub use clipping::triangle_clip_against_plane;
 pub use lighting::calculate_lighting;
-pub use renderer::render_screen;
+pub use renderer::render_mesh;

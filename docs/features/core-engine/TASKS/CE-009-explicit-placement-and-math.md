@@ -2,7 +2,7 @@
 
 Milestone: M2. Gate: G1. Traceability: FR-04.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Implemented and headless verified. [Placement evidence](../EVIDENCE/ce-009-placement.md) awaits integration review.
 
 Dependencies: [CE-007](CE-007-render-buffer-contracts.md), [CE-008](CE-008-shared-projection-config.md)
 

@@ -19,6 +19,7 @@ impl Mat4x4 {
     }
 }
 
+/// Row vectors multiply on the left. Applying A then B gives p * (A * B).
 pub fn multiply_matrix(a: &Mat4x4, b: &Mat4x4) -> Mat4x4 {
     let mut result = Mat4x4::new();
 
@@ -169,6 +170,9 @@ fn make_projection(fov_deg: f32, aspect_ratio: f32, near: f32, far: f32) -> Mat4
     mat.set(3, 3, 0.0);
     mat
 }
+
+/// Invert a rigid transform by transposing its orthonormal basis and
+/// transforming the negated translation. Scale and shear are unsupported.
 pub fn matrix_quick_inverse(m: Mat4x4) -> Mat4x4 {
     let mut mat = Mat4x4::new();
     mat.set(0, 0, m.get(0, 0));
