@@ -1158,7 +1158,7 @@ mod ce013 {
     fn demo() -> App {
         let mut app = App::new(Extent::new(8, 6).unwrap(), &DemoConfig::reference(".")).unwrap();
         app.handle_window_event(&winit::event::WindowEvent::Focused(true));
-        app.capture_result(true);
+        app.capture_result(Some(crate::app::CaptureMode::Locked));
         app
     }
 
@@ -1384,7 +1384,7 @@ mod ce014 {
     fn focus_loss_discards_queued_input_and_requires_recapture() {
         let mut app = demo();
         assert_eq!(app.handle_window_event(&Focused(true)), Capture);
-        app.capture_result(true);
+        app.capture_result(Some(crate::app::CaptureMode::Locked));
         app.handle_key(W, Pressed, false);
         motion(&mut app);
         assert_eq!(app.handle_window_event(&Focused(false)), Release);
@@ -1398,7 +1398,7 @@ mod ce014 {
         assert_eq!(app.left_press(), Capture);
         motion(&mut app);
         unchanged(&mut app);
-        app.capture_result(true);
+        app.capture_result(Some(crate::app::CaptureMode::Locked));
         unchanged(&mut app);
         motion(&mut app);
         app.update(Duration::ZERO);
@@ -1416,14 +1416,14 @@ mod ce014 {
         ] {
             let mut app = demo();
             assert_eq!(app.handle_window_event(&Focused(true)), Capture);
-            app.capture_result(true);
+            app.capture_result(Some(crate::app::CaptureMode::Locked));
             app.handle_key(key, Pressed, false);
             app.handle_window_event(&Focused(false));
             app.handle_key(key, Released, true);
             app.handle_window_event(&Focused(true));
             app.handle_key(key, Pressed, true);
             assert_eq!(app.left_press(), Capture);
-            app.capture_result(true);
+            app.capture_result(Some(crate::app::CaptureMode::Locked));
             unchanged(&mut app);
             for _ in 0..2 {
                 app.handle_key(key, Pressed, false);
@@ -1440,12 +1440,12 @@ mod ce014 {
     fn inactive_and_synthetic_presses_block_repeats_until_release() {
         let mut app = demo();
         assert_eq!(app.handle_window_event(&Focused(true)), Capture);
-        app.capture_result(false);
+        app.capture_result(Option::None);
         app.handle_key(W, Pressed, false);
         app.handle_key(A, Pressed, false);
         app.handle_key(A, Released, false);
         assert_eq!(app.left_press(), Capture);
-        app.capture_result(true);
+        app.capture_result(Some(crate::app::CaptureMode::Locked));
         app.handle_key(D, Pressed, true);
         app.handle_key(D, Pressed, false);
         app.handle_key(W, Pressed, false);
@@ -1460,7 +1460,7 @@ mod ce014 {
         let mut app = demo();
         assert_eq!(app.handle_window_event(&Focused(true)), Capture);
         assert_eq!(app.handle_window_event(&Focused(false)), Release);
-        app.capture_result(true);
+        app.capture_result(Some(crate::app::CaptureMode::Locked));
         motion(&mut app);
         app.handle_key(W, Pressed, false);
         unchanged(&mut app);
@@ -1570,5 +1570,199 @@ mod ce009 {
             // For near=1, far=32, projected depth at view z=4 is 24/31.
             close(depth[center], 24.0 / 31.0);
         }
+    }
+}
+
+mod ce015 {
+    use super::*;
+    use crate::app::{App, CaptureMode, DemoConfig, HostAction};
+    use crate::{Cursor, FrameClock, apply_action, capture};
+    use std::cell::RefCell;
+    use std::time::{Duration, Instant};
+    use winit::event::{ElementState::Pressed, VirtualKeyCode::W, WindowEvent::Focused};
+    use winit::event_loop::ControlFlow;
+    use winit::window::CursorGrabMode;
+
+    #[derive(Default)]
+    struct Fake {
+        log: RefCell<Vec<&'static str>>,
+        motion_error: Option<&'static str>,
+        failures: Vec<CursorGrabMode>,
+    }
+
+    impl Cursor for Fake {
+        fn drawable(&self) -> bool {
+            true
+        }
+
+        fn check_motion(&self) -> Result<(), String> {
+            self.log.borrow_mut().push("motion");
+            self.motion_error.map_or(Ok(()), |cause| Err(cause.into()))
+        }
+
+        fn grab(&self, mode: CursorGrabMode) -> Result<(), String> {
+            self.log.borrow_mut().push(match mode {
+                CursorGrabMode::Locked => "lock",
+                CursorGrabMode::Confined => "confine",
+                CursorGrabMode::None => "release",
+            });
+            if self.failures.contains(&mode) {
+                Err(format!("reported {mode:?} error"))
+            } else {
+                Ok(())
+            }
+        }
+
+        fn visible(&self, visible: bool) {
+            self.log
+                .borrow_mut()
+                .push(if visible { "show" } else { "hide" });
+        }
+    }
+
+    fn demo() -> App {
+        App::new(Extent::new(8, 6).unwrap(), &DemoConfig::reference(".")).unwrap()
+    }
+
+    fn focus(app: &mut App, cursor: &Fake, focused: bool) -> Option<ControlFlow> {
+        let action = app.handle_window_event(&Focused(focused));
+        apply_action(cursor, app, &mut FrameClock::default(), action)
+    }
+
+    fn inactive(app: &mut App) {
+        assert_eq!(app.capture_mode(), None);
+        app.handle_key(W, Pressed, false);
+        app.handle_device_event(&DeviceEvent::MouseMotion {
+            delta: (100.0, 50.0),
+        });
+        app.update(Duration::MAX);
+        same_position(app.camera().position, Vec3::new(0.0, 1.7, 0.0));
+        close(app.camera().yaw, 0.0);
+        close(app.camera().pitch, 0.0);
+    }
+
+    #[test]
+    fn fallback_uses_relative_motion_and_releases_before_explicit_recapture() {
+        let mut app = demo();
+        let cursor = Fake {
+            failures: vec![CursorGrabMode::Locked],
+            ..Fake::default()
+        };
+        assert_eq!(focus(&mut app, &cursor, true), None);
+        assert_eq!(app.capture_mode(), Some(CaptureMode::Confined));
+        assert_eq!(cursor.log.take(), ["motion", "lock", "confine", "hide"]);
+        app.handle_device_event(&DeviceEvent::MouseMotion {
+            delta: (100.0, 0.0),
+        });
+        app.update(Duration::ZERO);
+        close(app.camera().yaw, -0.25);
+        app.handle_key(W, Pressed, false);
+        app.handle_device_event(&DeviceEvent::MouseMotion {
+            delta: (100.0, 0.0),
+        });
+        assert_eq!(focus(&mut app, &cursor, false), None);
+        assert_eq!(focus(&mut app, &cursor, true), None);
+        assert_eq!(cursor.log.take(), ["release", "show"]);
+        let action = app.left_press();
+        let mut clock = FrameClock::default();
+        let now = Instant::now();
+        clock.tick(now);
+        assert_eq!(apply_action(&cursor, &mut app, &mut clock, action), None);
+        assert_eq!(clock.tick(now + Duration::from_secs(1)), Duration::ZERO);
+        assert_eq!(app.capture_mode(), Some(CaptureMode::Confined));
+        app.update(Duration::MAX);
+        close(app.camera().yaw, -0.25);
+        same_position(app.camera().position, Vec3::new(0.0, 1.7, 0.0));
+    }
+
+    #[test]
+    fn both_errors_are_retained_and_only_click_retries() {
+        let mut app = demo();
+        let mut cursor = Fake {
+            failures: vec![CursorGrabMode::Locked, CursorGrabMode::Confined],
+            ..Fake::default()
+        };
+        assert_eq!(focus(&mut app, &cursor, true), None);
+        inactive(&mut app);
+        assert_eq!(focus(&mut app, &cursor, true), None);
+        assert_eq!(cursor.log.take(), ["motion", "lock", "confine", "show"]);
+        let error = capture(&cursor).unwrap_err();
+        assert!(
+            error.contains("reported Locked error") && error.contains("reported Confined error")
+        );
+        cursor.log.take();
+        cursor.failures.clear();
+        let action = app.left_press();
+        assert_eq!(
+            apply_action(&cursor, &mut app, &mut FrameClock::default(), action),
+            None
+        );
+        assert_eq!(cursor.log.take(), ["motion", "lock", "hide"]);
+        assert_eq!(app.capture_mode(), Some(CaptureMode::Locked));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn pointer_constraints_do_not_imply_relative_motion() {
+        let mut globals = vec![(1, "zwp_pointer_constraints_v1".to_string(), 1)];
+        assert!(crate::require_relative_pointer(&globals).is_err());
+        globals.push((2, "zwp_relative_pointer_manager_v1".to_string(), 1));
+        assert!(crate::require_relative_pointer(&globals).is_ok());
+    }
+
+    #[test]
+    fn absent_motion_and_probe_failure_do_not_grab_or_hide() {
+        for cause in ["missing protocol", "registry query failed"] {
+            let mut app = demo();
+            let cursor = Fake {
+                motion_error: Some(cause),
+                ..Fake::default()
+            };
+            assert_eq!(focus(&mut app, &cursor, true), None);
+            inactive(&mut app);
+            assert_eq!(cursor.log.take(), ["motion", "show"]);
+        }
+    }
+
+    #[test]
+    fn release_failure_shows_pointer_and_exits_unsuccessfully_except_on_explicit_exit() {
+        let mut app = demo();
+        let cursor = Fake {
+            failures: vec![CursorGrabMode::None],
+            ..Fake::default()
+        };
+        assert_eq!(focus(&mut app, &cursor, true), None);
+        assert_eq!(
+            focus(&mut app, &cursor, false),
+            Some(ControlFlow::ExitWithCode(1))
+        );
+        assert_eq!(
+            cursor.log.take(),
+            ["motion", "lock", "hide", "release", "show"]
+        );
+        inactive(&mut app);
+        let action = app.handle_window_event(&winit::event::WindowEvent::CloseRequested);
+        assert_eq!(
+            apply_action(&cursor, &mut app, &mut FrameClock::default(), action),
+            Some(ControlFlow::Exit)
+        );
+        assert_eq!(cursor.log.take(), ["release", "show"]);
+    }
+
+    #[test]
+    fn cancelled_capture_cannot_activate_or_hide() {
+        let mut app = demo();
+        let cursor = Fake::default();
+        let action = app.handle_window_event(&Focused(true));
+        assert_eq!(action, HostAction::Capture);
+        assert_eq!(focus(&mut app, &cursor, false), None);
+        cursor.log.take();
+        assert_eq!(
+            apply_action(&cursor, &mut app, &mut FrameClock::default(), action),
+            None
+        );
+        assert!(cursor.log.take().is_empty());
+        assert!(!app.capture_result(Some(CaptureMode::Locked)));
+        inactive(&mut app);
     }
 }

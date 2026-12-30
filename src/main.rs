@@ -11,13 +11,13 @@ mod tests;
 
 use std::time::{Duration, Instant};
 
-use app::{App, DemoConfig, HostAction};
+use app::{App, CaptureMode, DemoConfig, HostAction};
 
 use pixels::{Pixels, SurfaceTexture};
 
 use winit::{
     event::{
-        Event, WindowEvent,
+        Event, StartCause, WindowEvent,
     },
     event_loop::{
         ControlFlow,
@@ -45,33 +45,132 @@ impl FrameClock {
     }
 }
 
-fn dispatch(
-    window: &Window,
+trait Cursor {
+    fn drawable(&self) -> bool;
+    fn check_motion(&self) -> Result<(), String>;
+    fn grab(&self, mode: CursorGrabMode) -> Result<(), String>;
+    fn visible(&self, visible: bool);
+}
+
+struct NativeCursor<'a> {
+    window: &'a Window,
+    #[cfg(target_os = "linux")]
+    inherited_socket: bool,
+}
+
+impl Cursor for NativeCursor<'_> {
+    fn drawable(&self) -> bool {
+        let size = self.window.inner_size();
+        size.width > 0 && size.height > 0
+    }
+
+    fn check_motion(&self) -> Result<(), String> {
+        #[cfg(target_os = "linux")]
+        {
+            use winit::platform::wayland::WindowExtWayland;
+            if self.window.wayland_display().is_some() {
+                if self.inherited_socket {
+                    return Err("cannot verify relative motion on an inherited Wayland socket".into());
+                }
+                return check_wayland_motion();
+            }
+            // winit's X11 backend emits MouseMotion from XI_RawMotion.
+        }
+        Ok(())
+    }
+
+    fn grab(&self, mode: CursorGrabMode) -> Result<(), String> {
+        self.window.set_cursor_grab(mode).map_err(|error| error.to_string())
+    }
+
+    fn visible(&self, visible: bool) {
+        self.window.set_cursor_visible(visible);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn check_wayland_motion() -> Result<(), String> {
+    use wayland_client::{Display, GlobalManager};
+
+    // winit exposes only a raw display pointer. Use a separate safe registry query.
+    let display = Display::connect_to_env()
+        .map_err(|error| format!("relative motion probe could not connect to Wayland: {error}"))?;
+    let mut queue = display.create_event_queue();
+    let attached = (*display).clone().attach(queue.token());
+    let globals = GlobalManager::new(&attached);
+    queue.sync_roundtrip(&mut (), |_, _, _| {})
+        .map_err(|error| format!("Wayland relative motion probe failed: {error}"))?;
+    require_relative_pointer(&globals.list())
+}
+
+#[cfg(target_os = "linux")]
+fn require_relative_pointer(globals: &[(u32, String, u32)]) -> Result<(), String> {
+    if globals.iter().any(|(_, name, version)| {
+        name == "zwp_relative_pointer_manager_v1" && *version >= 1
+    }) {
+        Ok(())
+    } else {
+        Err("Wayland compositor lacks relative motion (zwp_relative_pointer_manager_v1)".into())
+    }
+}
+
+fn capture(cursor: &impl Cursor) -> Result<CaptureMode, String> {
+    cursor.check_motion()?;
+    match cursor.grab(CursorGrabMode::Locked) {
+        Ok(()) => Ok(CaptureMode::Locked),
+        Err(locked) => cursor.grab(CursorGrabMode::Confined)
+            .map(|()| CaptureMode::Confined)
+            .map_err(|confined| format!("Locked failed ({locked}), Confined failed ({confined})")),
+    }
+}
+
+fn release(cursor: &impl Cursor) -> Result<(), String> {
+    let result = cursor.grab(CursorGrabMode::None);
+    cursor.visible(true);
+    if let Err(error) = &result {
+        eprintln!("Cursor release failed: {error}. Check the window session and relaunch.");
+    }
+    result
+}
+
+fn apply_action(
+    cursor: &impl Cursor,
     app: &mut App,
     clock: &mut FrameClock,
-    event: &WindowEvent,
+    action: HostAction,
 ) -> Option<ControlFlow> {
-    match app.handle_window_event(event) {
+    match action {
         HostAction::None => {}
+        HostAction::Capture if !app.capture_pending() => {}
         HostAction::Capture => {
             clock.reset();
-            let size = window.inner_size();
-            let captured = size.width > 0 && size.height > 0 && window
-                .set_cursor_grab(CursorGrabMode::Locked)
-                .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
-                .is_ok();
-            window.set_cursor_visible(!captured);
-            app.capture_result(captured);
+            if !cursor.drawable() {
+                app.capture_result(None);
+                cursor.visible(true);
+                return None;
+            }
+            match capture(cursor) {
+                Ok(mode) => {
+                    app.capture_result(Some(mode));
+                    cursor.visible(false);
+                }
+                Err(error) => {
+                    app.capture_result(None);
+                    cursor.visible(true);
+                    eprintln!("Navigation inactive: {error}. Left-click to retry or press Escape to exit.");
+                }
+            }
         }
         HostAction::Release => {
             clock.reset();
-            window.set_cursor_visible(true);
-            if let Err(error) = window.set_cursor_grab(CursorGrabMode::None) {
-                eprintln!("Cursor release failed: {error}");
+            if release(cursor).is_err() {
                 return Some(ControlFlow::ExitWithCode(1));
             }
         }
-        HostAction::Exit => return Some(ControlFlow::Exit),
+        HostAction::Exit => {
+            let _ = release(cursor);
+            return Some(ControlFlow::Exit);
+        }
     }
     None
 }
@@ -88,6 +187,9 @@ fn main() {
         }
     };
 
+    // winit may consume WAYLAND_SOCKET when it opens the display.
+    #[cfg(target_os = "linux")]
+    let inherited_socket = std::env::var_os("WAYLAND_SOCKET").is_some();
     let event_loop = EventLoop::new();
 
     let window = WindowBuilder::new()
@@ -113,14 +215,23 @@ fn main() {
         .unwrap();
 
     let mut clock = FrameClock::default();
-    if window.has_focus() {
-        dispatch(&window, &mut app, &mut clock, &WindowEvent::Focused(true));
-    }
     event_loop.run(
         move |event, _, control_flow| {
+            let cursor = NativeCursor {
+                window: &window,
+                #[cfg(target_os = "linux")]
+                inherited_socket,
+            };
             *control_flow = ControlFlow::Poll;
 
             match event {
+                Event::NewEvents(StartCause::Init) if window.has_focus() => {
+                    let action = app.handle_window_event(&WindowEvent::Focused(true));
+                    if let Some(flow) = apply_action(&cursor, &mut app, &mut clock, action) {
+                        *control_flow = flow;
+                    }
+                }
+
                 Event::DeviceEvent {
                     event,
                     ..
@@ -132,7 +243,8 @@ fn main() {
                     event,
                     ..
                 } => {
-                    if let Some(flow) = dispatch(&window, &mut app, &mut clock, &event) {
+                    let action = app.handle_window_event(&event);
+                    if let Some(flow) = apply_action(&cursor, &mut app, &mut clock, action) {
                         *control_flow = flow;
                     }
                 }
@@ -151,6 +263,8 @@ fn main() {
 
                     if let Err(error) = app.render(frame) {
                         eprintln!("Invalid render storage for {width}x{height}: {error:?}");
+                        app.exit();
+                        let _ = release(&cursor);
                         *control_flow = ControlFlow::ExitWithCode(1);
                         return;
                     }

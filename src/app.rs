@@ -95,13 +95,19 @@ pub enum HostAction {
     Exit,
 }
 
+#[derive(Debug, Copy, Clone, PartialEq)]
+pub enum CaptureMode {
+    Locked,
+    Confined,
+}
+
 #[derive(PartialEq)]
 enum Navigation {
     Startup,
     Unfocused,
     WaitingForClick,
     CapturePending,
-    Active,
+    Active(CaptureMode),
 }
 
 pub struct App {
@@ -171,14 +177,14 @@ impl App {
     }
 
     pub fn handle_device_event(&mut self, event: &DeviceEvent) {
-        if self.navigation == Navigation::Active {
+        if self.capture_mode().is_some() {
             self.input.handle_device_event(event);
         }
     }
 
     pub fn handle_window_event(&mut self, event: &WindowEvent) -> HostAction {
         match event {
-            WindowEvent::CloseRequested => HostAction::Exit,
+            WindowEvent::CloseRequested => self.exit(),
             WindowEvent::KeyboardInput { input, is_synthetic, .. } => {
                 match input.virtual_keycode {
                     Some(code) => self.handle_key(code, input.state, *is_synthetic),
@@ -213,9 +219,9 @@ impl App {
         synthetic: bool,
     ) -> HostAction {
         if code == VirtualKeyCode::Escape && state == ElementState::Pressed {
-            return HostAction::Exit;
+            return self.exit();
         }
-        self.input.handle_key(code, state, synthetic, self.navigation == Navigation::Active);
+        self.input.handle_key(code, state, synthetic, self.capture_mode().is_some());
         HostAction::None
     }
 
@@ -232,15 +238,34 @@ impl App {
         HostAction::Capture
     }
 
-    pub fn capture_result(&mut self, captured: bool) {
-        if self.navigation == Navigation::CapturePending {
-            self.input.clear();
-            self.navigation = if captured {
-                Navigation::Active
-            } else {
-                Navigation::WaitingForClick
-            };
+    pub fn capture_mode(&self) -> Option<CaptureMode> {
+        match self.navigation {
+            Navigation::Active(mode) => Some(mode),
+            _ => None,
         }
+    }
+
+    pub fn capture_pending(&self) -> bool {
+        self.navigation == Navigation::CapturePending
+    }
+
+    // The host resolves each request synchronously before dispatching another event.
+    pub fn capture_result(&mut self, mode: Option<CaptureMode>) -> bool {
+        if !self.capture_pending() {
+            return false;
+        }
+        self.input.clear();
+        self.navigation = match mode {
+            Some(mode) => Navigation::Active(mode),
+            None => Navigation::WaitingForClick,
+        };
+        true
+    }
+
+    pub fn exit(&mut self) -> HostAction {
+        self.input.clear();
+        self.navigation = Navigation::Unfocused;
+        HostAction::Exit
     }
 
     #[cfg(test)]
@@ -250,7 +275,7 @@ impl App {
 
     /// Duration excludes negative and non-finite input. Discard time beyond 50 ms.
     pub fn update(&mut self, elapsed: Duration) {
-        if self.navigation != Navigation::Active {
+        if self.capture_mode().is_none() {
             return;
         }
 

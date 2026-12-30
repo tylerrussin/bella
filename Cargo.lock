@@ -226,6 +226,7 @@ dependencies = [
  "image",
  "pixels",
  "rand 0.8.8",
+ "wayland-client",
  "winit",
 ]
 
