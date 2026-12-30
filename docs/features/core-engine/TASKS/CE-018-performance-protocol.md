@@ -2,7 +2,7 @@
 
 Milestone: M4. Gate: G1. Traceability: FR-06; Q1, Q5.
 
-Status: Planned; prerequisites and applicable decisions must be satisfied before execution.
+Status: Awaiting owner review of [the draft protocol](../EVIDENCE/performance-protocol.md). Q5 blocks completion and downstream capture work.
 
 Dependencies: [CE-002](CE-002-g1-behavior-decisions.md), [CE-003](CE-003-reference-assets.md)
 
@@ -37,3 +37,16 @@ DECISIONS.md; proposed EVIDENCE/performance-protocol.md; PRD.md acceptance clari
 
 - The owner’s protocol and acceptance decisions are recorded before CE-021 measurement.
 - Record the reviewed revision, decisions used, actual checks/results and any limitations in the task or linked evidence. Unmet required criteria keep the task open; do not mark checks passed when they were not run.
+
+## Dry review
+
+Reviewed clean source ce8b024a51ca8ab3f8a67be0852772193d2abdc4 under Q1–4.
+Both CE-003 manifest checks passed with `sha256sum --check SHA256SUMS` in
+assets/reference. Counted 16 faces and checked the bounds against OBJ vertices.
+The route remains before the block (Z ≤5 versus 6), returns to the initial
+pose and spans three loops in the timed window. At 60 Hz about 3600 intervals
+fit the proposed cap. App's capped movement dt cannot provide raw intervals.
+main.rs dispatches updates separately from redraws, hence interval accounting.
+Locked pixels 0.13.0 exposes adapter() and requests AutoVsync in its builder.
+CE-019/020 must still add telemetry and replay. No native timing, profile or
+performance acceptance was attempted. Owner disposition remains pending.
