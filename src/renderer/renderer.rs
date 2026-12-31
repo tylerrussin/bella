@@ -2,7 +2,7 @@ use crate::geometry::{Mesh, Triangle};
 use crate::math::vec3::Vec3;
 use crate::math::mat4::{
     Mat4x4, Projection,
-    matrix_point_at,
+    matrix_look_direction,
     matrix_quick_inverse,
 };
 
@@ -39,11 +39,9 @@ pub fn render_mesh_with_count<const COUNT: bool>(
 ) -> usize {
     let mut post_clip = 0;
     let (width, height) = target.dimensions();
-    let v_target = camera + look_dir;
-
     let v_up = Vec3::direction(0.0, 1.0, 0.0);
 
-    let mat_camera: Mat4x4 = matrix_point_at(camera, v_target, v_up);
+    let mat_camera: Mat4x4 = matrix_look_direction(camera, look_dir, v_up);
 
     // Make view matrix from camera
     let mat_view: Mat4x4 = matrix_quick_inverse(mat_camera);

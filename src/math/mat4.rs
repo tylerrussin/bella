@@ -37,17 +37,28 @@ pub fn multiply_matrix(a: &Mat4x4, b: &Mat4x4) -> Mat4x4 {
 }
 
 pub fn matrix_point_at(pos: Vec3, target: Vec3, up: Vec3) -> Mat4x4 {
-   // Calculate new forward direction
-   let mut new_forward = target - pos;
-   new_forward = new_forward.normalize();
+   matrix_look_direction(pos, target - pos, up)
+}
 
-   // Calculate new up direction
-   let a = new_forward * up.dot(new_forward);
-   let mut new_up = up - a;
-   new_up = new_up.normalize();
-
-   // New right direction is just the cross product
-   let new_right = new_up.cross(new_forward);
+/// Build the camera basis from its direction without adding it to a world
+/// position first: that addition loses small components in overhead views.
+pub fn matrix_look_direction(pos: Vec3, direction: Vec3, up: Vec3) -> Mat4x4 {
+   let mut new_forward = direction.normalize();
+   if new_forward.dot(new_forward) == 0.0 {
+       new_forward = Vec3::direction(0.0, 0.0, 1.0);
+   }
+   let mut new_right = up.cross(new_forward);
+   if new_right.dot(new_right) == 0.0 {
+       let reference = if new_forward.y.abs() > 0.9 {
+           Vec3::direction(0.0, 0.0, 1.0)
+       } else {
+           Vec3::direction(0.0, 1.0, 0.0)
+       };
+       new_right = reference.cross(new_forward);
+   }
+   let new_right = new_right.normalize();
+   // Cross products remain stable when forward is nearly parallel to up.
+   let new_up = new_forward.cross(new_right).normalize();
 
    // Construct dimensioning and translation matrix
    let mut matrix = Mat4x4::new();

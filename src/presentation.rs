@@ -108,6 +108,26 @@ pub fn fit(extent: Extent, size: Size) -> [u32; 4] {
     ]
 }
 
+pub fn frame_position(extent: Extent, viewport: [u32; 4], x: f64, y: f64) -> Option<(i32, i32)> {
+    let [left, top, w, h] = viewport;
+    if !x.is_finite()
+        || !y.is_finite()
+        || w == 0
+        || h == 0
+        || x < left as f64
+        || y < top as f64
+        || x >= (left + w) as f64
+        || y >= (top + h) as f64
+    {
+        return None;
+    }
+    let (fw, fh) = extent.dimensions();
+    Some((
+        ((x - left as f64) * fw as f64 / w as f64).floor() as i32,
+        ((y - top as f64) * fh as f64 / h as f64).floor() as i32,
+    ))
+}
+
 pub struct Presentation {
     pub pixels: Pixels,
     pipeline: wgpu::RenderPipeline,
@@ -141,13 +161,25 @@ impl Presentation {
             }),
             multiview: None,
         });
+        let bindings = Self::texture_bindings(&pixels, &pipeline);
+        Ok(Self {
+            pixels,
+            pipeline,
+            bindings,
+            viewport: fit(extent, size),
+            extent,
+        })
+    }
+
+    fn texture_bindings(pixels: &Pixels, pipeline: &wgpu::RenderPipeline) -> wgpu::BindGroup {
+        let device = pixels.device();
         let view = pixels.texture().create_view(&Default::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             min_filter: wgpu::FilterMode::Nearest,
             mag_filter: wgpu::FilterMode::Nearest,
             ..Default::default()
         });
-        let bindings = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Bella fixed frame"),
             layout: &pipeline.get_bind_group_layout(0),
             entries: &[
@@ -160,14 +192,23 @@ impl Presentation {
                     resource: wgpu::BindingResource::Sampler(&sampler),
                 },
             ],
-        });
-        Ok(Self {
-            pixels,
-            pipeline,
-            bindings,
-            viewport: fit(extent, size),
-            extent,
         })
+    }
+
+    pub fn resize_frame(&mut self, extent: Extent, size: Size) -> Result<(), pixels::TextureError> {
+        self.pixels.resize_surface(size.width, size.height)?;
+        if self.extent != extent {
+            let (width, height) = extent.dimensions();
+            self.pixels.resize_buffer(width, height)?;
+            self.bindings = Self::texture_bindings(&self.pixels, &self.pipeline);
+            self.extent = extent;
+        }
+        self.viewport = fit(extent, size);
+        Ok(())
+    }
+
+    pub fn frame_position(&self, x: f64, y: f64) -> Option<(i32, i32)> {
+        frame_position(self.extent, self.viewport, x, y)
     }
 
     pub fn resize(&mut self, size: Size) -> Result<(), pixels::TextureError> {
@@ -176,10 +217,7 @@ impl Presentation {
         Ok(())
     }
 
-    pub fn present(
-        &self,
-        elapsed: Option<&mut Option<Duration>>,
-    ) -> Result<(), pixels::Error> {
+    pub fn present(&self, elapsed: Option<&mut Option<Duration>>) -> Result<(), pixels::Error> {
         let [x, y, width, height] = self.viewport.map(|n| n as f32);
         let start = elapsed.as_ref().map(|_| Instant::now());
         let result = self.pixels.render_with(|encoder, surface, _| {

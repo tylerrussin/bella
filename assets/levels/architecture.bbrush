@@ -1,0 +1,274 @@
+BELLA_BRUSH 1
+next 35
+spawn 0 1.7 -5
+brush 1
+face 1 -1 0 0 8 normal/dark/dark_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 8 normal/dark/dark_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 0.5 normal/dark/dark_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 0 normal/blue/blue_texture1_text.png 0.25 0.5 0.5 0.5 30
+face 5 0 0 -1 8 normal/dark/dark_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 8 normal/dark/dark_texture1_text.png 0 0 1 1 0
+end
+brush 2
+face 1 -1 0 0 8 normal/dark/dark_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 8 normal/dark/dark_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 0.5 normal/dark/dark_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 0 normal/dark/dark_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -12 normal/dark/dark_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 28 normal/dark/dark_texture1_text.png 0 0 1 1 0
+end
+brush 3
+face 1 -1 0 0 2 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 2 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 0.5 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -8 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 12 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 4
+face 1 -1 0 0 8.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 5
+face 1 -1 0 0 -8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 8.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 6
+face 1 -1 0 0 8.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -12 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 28 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 7
+face 1 -1 0 0 -8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 8.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -12 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 28 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 8
+face 1 -1 0 0 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 8.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 -8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 9
+face 1 -1 0 0 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -28 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 28.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 10
+face 1 -1 0 0 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -2 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 8.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 11
+face 1 -1 0 0 -2 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 8.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 12
+face 1 -1 0 0 2 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 2 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -3.5 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -8 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 8.5 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 13
+face 1 -1 0 0 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -2 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -11.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 12 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 14
+face 1 -1 0 0 -2 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -11.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 12 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 15
+face 1 -1 0 0 2 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 2 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -3.5 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -11.5 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 12 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 16
+face 1 -1 0 0 2.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -2 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 4 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 12 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 17
+face 1 -1 0 0 -2 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 2.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 4 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -8 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 12 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 18
+face 1 -1 0 0 8 normal/blue/blue_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 8 normal/blue/blue_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -6 normal/blue/blue_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6.5 normal/blue/blue_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 8 normal/blue/blue_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 8 normal/blue/blue_texture1_text.png 0 0 1 1 0
+end
+brush 19
+face 1 -1 0 0 8 normal/blue/blue_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 8 normal/blue/blue_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -6 normal/blue/blue_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 6.5 normal/blue/blue_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -12 normal/blue/blue_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 28 normal/blue/blue_texture1_text.png 0 0 1 1 0
+end
+brush 20
+face 1 -1 0 0 5 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -4 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 5 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 1 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 21
+face 1 -1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -3 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 3.5 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -17 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 19 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 22
+face 1 -1 0 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -5.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 3 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -17 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 19 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 23
+face 1 -1 0 0 -5.5 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 6 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 3 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -17 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 19 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 24
+face 1 -1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -4 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 0.375 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -12 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 12.625 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 25
+face 1 -1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -4 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 0.75 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -12.625 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 13.25 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 26
+face 1 -1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -4 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 1.125 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -13.25 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 13.875 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 27
+face 1 -1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -4 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 1.5 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -13.875 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 14.5 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 28
+face 1 -1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -4 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 1.875 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -14.5 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 15.125 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 29
+face 1 -1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -4 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 2.25 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -15.125 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 15.75 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 30
+face 1 -1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -4 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 2.625 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -15.75 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 16.375 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 31
+face 1 -1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 -4 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 3 normal/green/green_texture1_text.png 0 0 1 1 0
+face 5 0 0 -1 -16.375 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 17 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 32
+face 1 -1 0 0 -3 normal/green/green_texture1_text.png 0 0 1 1 0
+face 2 1 0 0 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 -0 normal/green/green_texture1_text.png 0 0 1 1 0
+face 6 0 0 1 6 normal/green/green_texture1_text.png 0 0 1 1 0
+face 7 0 0.8944271909999159 -0.4472135954999579 0 normal/green/green_texture1_text.png 0 0 1 1 0
+end
+brush 33
+face 1 -0.8660254037844387 0 0.49999999999999994 12.133974596215559 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 2 0.8660254037844387 0 -0.49999999999999994 -8.133974596215559 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 3 0 -1 0 0 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 4 0 1 0 4 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 5 -0.49999999999999994 0 -0.8660254037844387 -19.55255888325765 normal/orange/orange_texture1_text.png 0 0 1 1 0
+face 6 0.49999999999999994 0 0.8660254037844387 20.052558883257653 normal/orange/orange_texture1_text.png 0 0 1 1 0
+end
+brush 34
+face 1 -1 0 0 0.5 dotgrid/blue/blue_texture1_dotgrid.png 0 0 1 1 0
+face 2 1 0 0 0.5 dotgrid/blue/blue_texture1_dotgrid.png 0 0 1 1 0
+face 3 0 -1 0 -0.5 dotgrid/blue/blue_texture1_dotgrid.png 0 0 1 1 0
+face 4 0 1 0 2.5 dotgrid/blue/blue_texture1_dotgrid.png 0 0 1 1 0
+face 5 0 0 -1 0.5 dotgrid/blue/blue_texture1_dotgrid.png 0 0 1 1 0
+face 6 0 0 1 0.5 dotgrid/blue/blue_texture1_dotgrid.png 0 0 1 1 0
+end

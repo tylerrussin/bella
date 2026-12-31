@@ -100,6 +100,7 @@ impl<'a> RenderTarget<'a> {
 pub struct TextureView<'a> {
     extent: Extent,
     pixels: &'a [u8],
+    repeat: bool,
 }
 
 impl<'a> TextureView<'a> {
@@ -108,14 +109,27 @@ impl<'a> TextureView<'a> {
         if pixels.len() != extent.pixels * 4 {
             return Err(LayoutError::TextureLength);
         }
-        Ok(Self { extent, pixels })
+        Ok(Self {
+            extent,
+            pixels,
+            repeat: false,
+        })
+    }
+
+    pub fn repeating(mut self) -> Self {
+        self.repeat = true;
+        self
     }
 
     pub(super) fn sample(self, u: f32, v: f32) -> (f32, f32, f32) {
         let (width, height) = self.extent.dimensions();
         // Clamp integer indices too, since large edge coordinates can round up in f32.
         let coord = |value: f32, size: u32| {
-            ((value.clamp(0.0, 1.0) * (size - 1) as f32) as usize).min(size as usize - 1)
+            if self.repeat {
+                ((value.rem_euclid(1.0) * size as f32) as usize).min(size as usize - 1)
+            } else {
+                ((value.clamp(0.0, 1.0) * (size - 1) as f32) as usize).min(size as usize - 1)
+            }
         };
         let i = (coord(v, height) * width as usize + coord(u, width)) * 4;
         (
@@ -123,5 +137,19 @@ impl<'a> TextureView<'a> {
             self.pixels[i + 1] as f32,
             self.pixels[i + 2] as f32,
         )
+    }
+}
+
+#[cfg(test)]
+mod brush_sampling_tests {
+    use super::*;
+    #[test]
+    fn brush_repeat_samples_negative_and_large_uvs_without_changing_clamped_reference() {
+        let pixels = [10, 0, 0, 255, 20, 0, 0, 255];
+        let view = TextureView::new(2, 1, &pixels).unwrap();
+        assert_eq!(view.sample(2.1, 0.).0, 20.);
+        assert_eq!(view.repeating().sample(2.1, 0.).0, 10.);
+        assert_eq!(view.repeating().sample(-0.1, 0.).0, 20.);
+        assert_eq!(view.repeating().sample(1., 0.).0, 10.);
     }
 }
