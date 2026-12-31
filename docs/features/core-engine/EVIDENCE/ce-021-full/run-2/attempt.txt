@@ -1,6 +1,0 @@
-status=started
-mode=protocol-replay
-status=complete
-rows=3593
-captured_interval_ns=60012855291
-cadence_hz=59.8705057870965

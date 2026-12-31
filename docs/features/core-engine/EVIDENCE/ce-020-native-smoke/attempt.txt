@@ -1,6 +1,0 @@
-status=started
-mode=smoke-replay
-status=complete
-rows=120
-captured_interval_ns=2001090047
-cadence_hz=59.96731640332825

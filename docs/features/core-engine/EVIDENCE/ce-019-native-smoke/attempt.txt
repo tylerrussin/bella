@@ -1,6 +1,0 @@
-status=started
-mode=smoke-live
-status=complete
-rows=120
-captured_interval_ns=2001772828
-cadence_hz=59.94686226203486
